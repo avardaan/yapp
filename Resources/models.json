@@ -51,6 +51,20 @@
           "into": "encoder"
         }
       ]
+    },
+    {
+      "id": "LiquidAI/LFM3-Audio-2B",
+      "memoryMB": 1900,
+      "engine": "fluidaudio-lfm3-audio",
+      "sources": [
+        {
+          "repo": "FluidInference/lfm3-audio-2b-coreml",
+          "revision": "f2679c4cc5f854ab5901f6af70d163c4a95ab65c",
+          "include": ["coreml", "assets"],
+          "exclude": ["coreml/DepthDecoder-fp16.mlmodelc/", "coreml/CodecDecoder-fp16.mlmodelc/",
+                      "assets/codebook_embedding.f16.bin", "assets/depth_tables.f16.bin", "assets/codec_head.f32.bin"]
+        }
+      ]
     }
   ]
 }

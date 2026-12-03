@@ -50,6 +50,7 @@ for model in $BUNDLE_MODELS; do ditto "Models/$model" "$APP/Contents/Resources/M
 cp .build/checkouts/FluidAudio/LICENSE "$APP/Contents/Resources/Licenses/FluidAudio-LICENSE"
 cp Resources/Licenses/Parakeet-NOTICE "$APP/Contents/Resources/Licenses/Parakeet-NOTICE"
 cp Resources/Licenses/Nemotron-NOTICE "$APP/Contents/Resources/Licenses/Nemotron-NOTICE"
+cp Resources/Licenses/LFM3-Audio-LICENSE "$APP/Contents/Resources/Licenses/LFM3-Audio-LICENSE"
 cp LICENSE "$APP/Contents/Resources/Licenses/yapp-GPL-3.0.txt"
 while IFS= read -r -d '' bundle; do
     ditto "$bundle" "$APP/Contents/Resources/$(basename "$bundle")"

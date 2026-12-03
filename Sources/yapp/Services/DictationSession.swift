@@ -243,6 +243,10 @@ final class DictationSession: ObservableObject {
     /// `live`: Live Captions streams through the model while recording; otherwise every model,
     /// streaming ones included, transcribes the finished recording.
     private func load(_ id: String, live: Bool, progress: @escaping @Sendable (Double) -> Void) async throws -> Engine {
+        // Don't download a model this Mac can't run.
+        if ModelStore.entry(id)?.engine == "fluidaudio-lfm3-audio", !LFM3Transcriber.isSupported {
+            throw LFM3TranscriberError.unsupportedSystem
+        }
         let folder = try await modelFolder(id, progress: progress)
         do {
             let entry = ModelStore.entry(id)
@@ -251,11 +255,13 @@ final class DictationSession: ObservableObject {
                 let transcriber = try await LiveTranscriber.load(from: folder)
                 return live ? .live(transcriber) : .standard(transcriber)
             case "fluidaudio-parakeet": return .standard(try await ParakeetTranscriber.load(id, variant: entry?.variant, from: folder))
+            case "fluidaudio-lfm3-audio": return .standard(try await LFM3Transcriber.load(id, from: folder))
             default: throw ModelStore.StoreError.unknownModel(id)
             }
         } catch {
-            // A downloaded model that won't load is discarded, so the next attempt downloads it again.
-            if modelInUse.source == "downloaded" { await ModelStore.shared.discard(id) }
+            // A downloaded model that won't load is discarded, so the next attempt downloads it again
+            // (not when the failure was something else, like too little disk for a first load).
+            if modelInUse.source == "downloaded", !LFM3Transcriber.isLowDisk(error) { await ModelStore.shared.discard(id) }
             throw error
         }
     }
