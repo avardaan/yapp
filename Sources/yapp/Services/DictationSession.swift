@@ -271,7 +271,7 @@ final class DictationSession: ObservableObject {
     func setLiveDictation(_ on: Bool) {
         guard Features.isOn(.liveDictation), on != liveDictation, phase == .ready || phase == .failed, modelActivity == nil else { return }
         let started = ProcessInfo.processInfo.systemUptime
-        let title = on ? "Preparing Live Dictation" : "Preparing dictation"
+        let title = on ? "Preparing Live Captions" : "Preparing dictation"
         Diagnostics.shared.record("model.switching", category: "Model", fields: ["live": String(on)])
         engine = nil
         phase = .loading
@@ -287,7 +287,7 @@ final class DictationSession: ObservableObject {
                 engine = try? await loadEngine(live: false, title: "Preparing dictation", alwaysShowProgress: false)
                 if engine != nil { recordModelReady(since: started) }
             }
-            if !liveDictation && on { show(notice: "Couldn't turn on Live Dictation") }
+            if !liveDictation && on { show(notice: "Couldn't turn on Live Captions") }
             if engine == nil { fail(NSError(domain: "yapp", code: 4, userInfo: [NSLocalizedDescriptionKey: "Could not load a speech model."])) }
             else { modelBecameReady() }
         }

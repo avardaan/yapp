@@ -49,7 +49,7 @@ struct YappMenu: View {
                 NSApp.activate(ignoringOtherApps: true)
             }))
             if Features.isOn(.liveDictation) {
-                Toggle("Live Dictation", isOn: Binding(get: { session.liveDictation }, set: { session.setLiveDictation($0) }))
+                Toggle("Live Captions", isOn: Binding(get: { session.liveDictation }, set: { session.setLiveDictation($0) }))
                     .disabled(session.modelActivity != nil || !(session.phase == .ready || session.phase == .failed))
                 if let activity = session.modelActivity {
                     Text(activity)

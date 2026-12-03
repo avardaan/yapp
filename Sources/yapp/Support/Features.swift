@@ -12,7 +12,7 @@ enum Feature: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .liveDictation: return "Live Dictation"
+        case .liveDictation: return "Live Captions"
         case .sonoscope: return "Sonoscope"
         }
     }

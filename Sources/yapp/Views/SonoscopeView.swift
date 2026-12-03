@@ -127,7 +127,7 @@ private struct ModelList: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(ModelStore.catalog.models, id: \.id) { entry in row(entry) }
             if session.liveDictation {
-                Text("Applies when Live Dictation is off.").font(.callout).foregroundStyle(.secondary)
+                Text("Applies when Live Captions is off.").font(.callout).foregroundStyle(.secondary)
                     .padding(.horizontal, 10).padding(.top, 6)
             }
         }
