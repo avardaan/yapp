@@ -3,6 +3,25 @@
     <channel>
         <title>Yapp</title>
         <item>
+            <title>0.1.8-beta.1</title>
+            <pubDate>Thu, 03 Dec 2026 01:50:27 -0800</pubDate>
+            <link>https://yapp.now/</link>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>0.1.8-beta.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[yapp 0.1.8 Beta 1 makes the app a much smaller download.
+
+- The speech model is no longer inside the app, so the download is about 15 MB instead of 140 MB.
+- On first launch, after permissions, yapp prepares dictation once: the screen dims and the pill shows "Preparing dictation…" with a percentage while it downloads and checks the model (about 150 MB). After that, dictation works fully offline as before.
+- If you are updating from 0.1.7, yapp prepares dictation once on its next launch.
+
+Dictation stays on your Mac: no audio or text ever leaves it. Updates remain manual through Check for Updates….
+]]></description>
+            <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.8-beta.1/yapp-0.1.8-beta.1-arm64.zip" length="14135561" type="application/octet-stream" sparkle:edSignature="AG5rSuZqg6YXu4uHTdYB+YMIjeADW0YS2wPq8eX3+D4eJ9suGKd/8DxB+b+HaMp0PKgq/6tZW0KTcbePVCHYDg=="/>
+        </item>
+        <item>
             <title>0.1.7</title>
             <pubDate>Thu, 03 Dec 2026 00:18:52 -0800</pubDate>
             <link>https://yapp.now/</link>
