@@ -7,20 +7,22 @@ Request: header `x-yapp-key: <INGEST_KEY>`, JSON body:
 
 ```json
 {
-  "install": "uuid", "app_version": "0.1.7", "build": "8", "os": "26.1",
+  "installation_id": "uuid", "app_version": "0.1.7", "build": "8", "os": "26.1",
   "events": [{ "timestamp": 1764600000000, "elapsed_ms": 12.3, "app_session": "uuid",
                "dictation": "uuid or null", "category": "dictation", "event": "insertion.result",
                "severity": "normal", "fields": { "chars": "42" } }]
 }
 ```
 
-The Worker drops any event that doesn't match this shape: field values over 80
-characters, malformed keys or IDs. It logs one JSON line per accepted
-event and keeps no IP addresses or request headers. Limits are 128 KB and 200
-events per request, and 30 requests per install per minute.
+The Worker drops any event that doesn't match this shape (malformed keys or
+IDs) and cuts field values longer than 100 characters to 97 plus "...". It logs
+one JSON line per accepted event and keeps no IP addresses or request headers.
+Limits are 128 KB and 200 events per request, 30 requests per installation and
+60 per network address each minute. The address is used only as a rate-limit
+key.
 
 Read logs: Cloudflare dashboard → Workers & Pages → yapp-diagnostics →
-Observability, filter by `install`. Free-plan retention is 3 days.
+Observability, filter by `installation_id`. Free-plan retention is 3 days.
 
 Deploy from `~/personal` only, with the token from Keychain:
 

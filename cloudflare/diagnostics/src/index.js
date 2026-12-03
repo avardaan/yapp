@@ -5,7 +5,7 @@
 const MAX_BODY_BYTES = 128 * 1024;
 const MAX_EVENTS = 200;
 const MAX_FIELDS = 32;
-const MAX_VALUE_CHARS = 80;
+const MAX_VALUE_CHARS = 100; // longer values are cut to 97 characters plus "..."
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAME = /^[a-z][a-z0-9_.]{0,63}$/;
@@ -32,16 +32,18 @@ export default {
       return new Response(null, { status: 400 });
     }
 
-    const install = lower(batch?.install);
-    if (!UUID.test(install) || !Array.isArray(batch.events)) return new Response(null, { status: 400 });
+    const installationID = lower(batch?.installation_id);
+    if (!UUID.test(installationID) || !Array.isArray(batch.events)) return new Response(null, { status: 400 });
 
-    if (env.LIMITER) {
-      const { success } = await env.LIMITER.limit({ key: install });
-      if (!success) return new Response(null, { status: 429 });
+    // Installation IDs are chosen by the client, so also limit per network
+    // address. The address is only used as a rate-limit key and is never logged.
+    const address = request.headers.get("cf-connecting-ip") ?? "unknown";
+    for (const [limiter, key] of [[env.INSTALLATION_LIMITER, installationID], [env.ADDRESS_LIMITER, address]]) {
+      if (limiter && !(await limiter.limit({ key })).success) return new Response(null, { status: 429 });
     }
 
     const context = {
-      install,
+      installation_id: installationID,
       app_version: VERSION.test(batch.app_version) ? batch.app_version : "unknown",
       build: VERSION.test(batch.build) ? batch.build : "unknown",
       os: VERSION.test(batch.os) ? batch.os : "unknown",
@@ -68,8 +70,8 @@ function clean(e) {
   const fields = {};
   const entries = Object.entries(e.fields && typeof e.fields === "object" ? e.fields : {});
   for (const [key, value] of entries.slice(0, MAX_FIELDS)) {
-    if (!FIELD_KEY.test(key) || typeof value !== "string" || value.length > MAX_VALUE_CHARS) continue;
-    fields[key] = value;
+    if (!FIELD_KEY.test(key) || typeof value !== "string") continue;
+    fields[key] = value.length > MAX_VALUE_CHARS ? value.slice(0, MAX_VALUE_CHARS - 3) + "..." : value;
   }
 
   return {

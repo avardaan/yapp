@@ -12,9 +12,10 @@
     "head_sampling_rate": 1,
     "logs": { "invocation_logs": false }
   },
-  // At most 30 uploads per install per minute.
+  // At most 30 uploads per installation and 60 per network address each minute.
   "ratelimits": [
-    { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }
+    { "name": "INSTALLATION_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    { "name": "ADDRESS_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
   ]
   // Secret (not in source): INGEST_KEY, set with `wrangler secret put INGEST_KEY`.
 }
