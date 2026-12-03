@@ -37,15 +37,6 @@ enum Features {
     }
 
     static func load(_ defaults: UserDefaults) -> Set<Feature> {
-        // Earlier builds used a single experimentalModels key for Live Dictation.
-        if defaults.object(forKey: "experimentalModels") != nil {
-            if defaults.bool(forKey: "experimentalModels") {
-                var flags = defaults.dictionary(forKey: key) ?? [:]
-                flags[Feature.liveDictation.rawValue] = true
-                defaults.set(flags, forKey: key)
-            }
-            defaults.removeObject(forKey: "experimentalModels")
-        }
         let flags = defaults.dictionary(forKey: key) ?? [:]
         return Set(Feature.allCases.filter { (flags[$0.rawValue] as? Bool) == true })
     }

@@ -22,7 +22,7 @@ choices or requirements change, not for routine implementation changes.
   automatic downloads/installs, or profiling. HTTPS appcast is published by Pages;
   archives on GitHub Releases require Ed25519 signatures. Private key stays in Keychain.
 - AVFoundation captures microphone audio. FluidAudio/Core ML runs NVIDIA Parakeet TDT 0.6B v3,
-  loaded at launch; WhisperKit's Whisper `base.en` is the fallback if Parakeet can't be prepared. Models are not bundled or supplied by macOS: `ModelStore` downloads each
+  loaded at launch. Whisper `base.en` (WhisperKit) stays in the model catalog, unused for now. Models are not bundled or supplied by macOS: `ModelStore` downloads each
   from Hugging Face commits pinned in code, verifies every file against Hugging Face's published
   hash, resumes and retries, and keeps it in ~/Library/Application Support/com.zeroslop.yapp/
   Models/<id>@<version>/, removing older versions. First launch (and the onboarding Preparing

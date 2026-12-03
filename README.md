@@ -15,8 +15,7 @@ sound-reactive indicator while recording. By [**Vardaan**](https://github.com/av
   not request Input Monitoring. Right Option and Right Control are alternatives.
 - No account, cloud transcription, or internet connection needed to dictate.
 
-NVIDIA's Parakeet TDT 0.6B v3 runs on your Mac through FluidAudio and Core ML (Whisper
-`base.en` via WhisperKit is the fallback). On first launch yapp downloads the model once
+NVIDIA's Parakeet TDT 0.6B v3 runs on your Mac through FluidAudio and Core ML. On first launch yapp downloads the model once
 (about 470 MB) from pinned Hugging Face commits and verifies every file; after
 that, dictation needs no internet. yapp keeps no persistent
 transcript history and deletes temporary recordings after completion or cancellation.

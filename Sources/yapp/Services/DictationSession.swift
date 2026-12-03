@@ -171,16 +171,8 @@ final class DictationSession: ObservableObject {
     /// loading, which has no progress of its own, eases toward 99%. Shown only when a download is
     /// needed, or always when the user asked for the change.
     private func loadEngine(live: Bool, title: String, alwaysShowProgress: Bool) async throws -> Engine {
-        // Parakeet is the default model; Whisper is the fallback if Parakeet can't be prepared.
+        // Parakeet is the default model. (Whisper stays in ModelStore's catalog, unused for now.)
         let id = live ? LiveTranscriber.modelID : ParakeetTranscriber.modelID
-        if id == ParakeetTranscriber.modelID {
-            do { return try await loadEngine(id: id, title: title, alwaysShowProgress: alwaysShowProgress) }
-            catch {
-                Diagnostics.shared.record("model.fallback", category: "Model", severity: .error, fields: [
-                    "model": id, "error_code": String((error as NSError).code), "error_domain": (error as NSError).domain])
-                return try await loadEngine(id: Transcriber.modelID, title: title, alwaysShowProgress: alwaysShowProgress)
-            }
-        }
         return try await loadEngine(id: id, title: title, alwaysShowProgress: alwaysShowProgress)
     }
 
