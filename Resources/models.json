@@ -6,6 +6,7 @@
   "models": [
     {
       "id": "moondream/parakeet-ultra",
+      "downloadMB": 632,
       "memoryMB": 604,
       "engine": "fluidaudio-parakeet",
       "variant": "ultra",
@@ -20,6 +21,7 @@
     },
     {
       "id": "nvidia/parakeet-tdt-0.6b-v3",
+      "downloadMB": 483,
       "memoryMB": 465,
       "engine": "fluidaudio-parakeet",
       "variant": "v3",
@@ -34,6 +36,7 @@
     },
     {
       "id": "nvidia/nemotron-speech-streaming-en-0.6b",
+      "downloadMB": 626,
       "memoryMB": 613,
       "engine": "fluidaudio-nemotron-streaming",
       "variant": "560ms",
@@ -54,7 +57,9 @@
     },
     {
       "id": "LiquidAI/LFM3-Audio-2B",
+      "downloadMB": 2615,
       "memoryMB": 1900,
+      "cacheMB": 5500,
       "engine": "fluidaudio-lfm3-audio",
       "sources": [
         {

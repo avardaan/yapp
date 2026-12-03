@@ -150,6 +150,8 @@ private struct ModelList: View {
         let selected = session.dictationModelID == entry.id
         let preparing = selected && session.modelActivity != nil
         let active = selected && session.currentModel == entry.id && !preparing
+        // A model that isn't here yet and can't be downloaded now: why, shown on hover.
+        let blocked = downloaded || preparing || downloading[entry.id] != nil ? nil : blocker(entry)
         let percent = downloading[entry.id] ?? (preparing ? session.modelActivity?.split(separator: " ").last.map(String.init) : nil).flatMap { Int($0.dropLast()) }
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
@@ -161,6 +163,8 @@ private struct ModelList: View {
             Group {
                 if percent != nil || preparing {
                     ProgressView().controlSize(.small)
+                } else if let blocked {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).help(blocked)
                 } else if active {
                     Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
                 } else if downloaded {
@@ -176,8 +180,13 @@ private struct ModelList: View {
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background(selected ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
         .contentShape(Rectangle())
-        .onTapGesture { if !selected && !busy { session.setDictationModel(entry.id) } }
-        .opacity(busy && !selected && downloading[entry.id] == nil ? 0.5 : 1)
+        .onTapGesture { if !selected && !busy && blocked == nil { session.setDictationModel(entry.id) } }
+        .opacity((busy || blocked != nil) && !selected && downloading[entry.id] == nil ? 0.5 : 1)
+    }
+
+    private func blocker(_ entry: ModelStore.Entry) -> String? {
+        if entry.engine == "fluidaudio-lfm3-audio", !LFM3Transcriber.isSupported { return "Needs macOS 15 or later." }
+        return ModelStore.shortfall(entry)?.errorDescription
     }
 
     private func size(_ entry: ModelStore.Entry) -> String { entry.memoryMB.map { "\($0) MB" } ?? "size unknown" }

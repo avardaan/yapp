@@ -27,8 +27,13 @@ actor ModelStore {
         /// Engine-specific flavor, e.g. ultra or v3 for Parakeet, 560ms for Nemotron.
         let variant: String?
         /// Approximate memory the model needs once loaded (its weights, mostly on the Neural
-        /// Engine, which process memory doesn't show), in MB. Also roughly its download size.
+        /// Engine, which process memory doesn't show), in MB.
         let memoryMB: Int?
+        /// Download size in MB, for checking storage before listing the files.
+        let downloadMB: Int?
+        /// Extra disk the first load uses for Core ML's compiled-model cache, in MB, when it's
+        /// large enough to matter (LFM3-Audio's is about 5.5 GB).
+        let cacheMB: Int?
         let sources: [Source]
     }
 
@@ -80,12 +85,17 @@ actor ModelStore {
     struct Location { let url: URL; let version: String; let source: String }
 
     enum StoreError: LocalizedError {
-        case unknownModel(String), listing(String), notEnoughSpace(needed: Int64), corrupt(String), http(Int)
+        case unknownModel(String), listing(String), corrupt(String), http(Int)
+        case notEnoughStorage(needed: Int64, available: Int64), notEnoughMemory(needed: Int64, available: Int64)
         var errorDescription: String? {
+            func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
             switch self {
             case .unknownModel(let id): return "Unknown model \(id)."
             case .listing(let repo): return "Couldn't list the files of \(repo)."
-            case .notEnoughSpace(let needed): return "Not enough disk space: \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) needed."
+            case .notEnoughStorage(let needed, let available):
+                return "Needs \(size(needed)) of free storage; \(size(available)) available."
+            case .notEnoughMemory(let needed, let available):
+                return "Needs \(size(needed)) of free memory; \(size(available)) free."
             case .corrupt(let path): return "A downloaded file failed verification (\(path))."
             case .http(let status): return "The model server returned \(status)."
             }
@@ -95,6 +105,35 @@ actor ModelStore {
     static var root: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("com.zeroslop.yapp/Models", isDirectory: true)
+    }
+
+    /// Why this model can't be downloaded now, or nil: it wouldn't fit in free memory once loaded,
+    /// or the disk can't hold the download (`download` bytes, else the catalog's estimate) plus the
+    /// first load's compile cache and some room to spare.
+    static func shortfall(_ entry: Entry, download: Int64? = nil) -> StoreError? {
+        if let mb = entry.memoryMB, let free = availableMemory(), free < Int64(mb) * 1_000_000 {
+            return .notEnoughMemory(needed: Int64(mb) * 1_000_000, available: free)
+        }
+        let download = download ?? Int64(entry.downloadMB ?? 0) * 1_000_000
+        let storage = download + Int64(entry.cacheMB ?? 0) * 1_000_000 + 500_000_000
+        if let free = try? root.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
+           free < storage {
+            return .notEnoughStorage(needed: storage, available: free)
+        }
+        return nil
+    }
+
+    /// Memory the system can hand out without swapping: free pages plus inactive ones (cached
+    /// files and apps' idle memory it reclaims first).
+    static func availableMemory() -> Int64? {
+        var stats = vm_statistics64_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &stats) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count) }
+        }
+        guard result == KERN_SUCCESS else { return nil }
+        let pages = Int64(stats.free_count) + Int64(stats.speculative_count) + Int64(stats.inactive_count)
+        return pages * Int64(vm_kernel_page_size)
     }
 
     // MARK: Hugging Face
@@ -183,6 +222,9 @@ actor ModelStore {
         // Already complete at the pinned version: nothing to fetch, not even the listing.
         if let ready = location(of: id), ready.version == version { return ready }
 
+        // Before anything is fetched (Sonoscope also checks, to show why a model can't be downloaded).
+        if let shortfall = Self.shortfall(entry) { throw shortfall }
+
         let model = try await resolve(id)
         let dir = Self.staging(id)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -196,10 +238,8 @@ actor ModelStore {
             else { pending.append(file) }
         }
         let needed = pending.reduce(Int64(0)) { $0 + $1.size } - pending.reduce(Int64(0)) { $0 + Self.size(of: dir.appendingPathComponent($1.path + ".partial")) }
-        if let free = try? Self.root.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
-           free < needed + 200_000_000 {
-            throw StoreError.notEnoughSpace(needed: needed)
-        }
+        // Again with the exact bytes left to download.
+        if let shortfall = Self.shortfall(entry, download: needed) { throw shortfall }
 
         let total = model.bytes
         progress(Double(done) / Double(total))
