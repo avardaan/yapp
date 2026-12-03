@@ -91,5 +91,7 @@ is bundled with the app.
 
 FluidAudio is Apache 2.0 licensed. Parakeet TDT 0.6B v3 is NVIDIA's and Parakeet Ultra is Moondream's post-training of it, both under CC BY 4.0
 (`Resources/Licenses/Parakeet-NOTICE`); Nemotron, used by experimental Live Captions, is
-under the NVIDIA Open Model License (`Resources/Licenses/Nemotron-NOTICE`).
+under the NVIDIA Open Model License (`Resources/Licenses/Nemotron-NOTICE`). LFM3-Audio 2B,
+selectable in experimental Sonoscope, is Liquid AI's under the LFM Open License v1.0
+(`Resources/Licenses/LFM3-Audio-LICENSE`).
 These upstream licenses remain in force.
