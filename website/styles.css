@@ -62,14 +62,15 @@ h2{font-size:32px}}
 .live-bars i:nth-child(2),.live-bars i:nth-child(6){height:25px}
 .live-bars i:nth-child(3),.live-bars i:nth-child(5){height:31px}
 .live-bars i:nth-child(4){height:37px}
-.app-floaty .live-bars i{animation:none;transform:scaleY(.75)}
-.yapping-hero:hover .live-bars i{animation:floaty-voice 2.4s ease-in-out infinite}
-.yapping-hero:hover .live-bars i:nth-child(2){animation-delay:-.65s}
-.yapping-hero:hover .live-bars i:nth-child(3){animation-delay:-1.15s}
-.yapping-hero:hover .live-bars i:nth-child(4){animation-delay:-.35s}
-.yapping-hero:hover .live-bars i:nth-child(5){animation-delay:-1.6s}
-.yapping-hero:hover .live-bars i:nth-child(6){animation-delay:-.8s}
-.yapping-hero:hover .live-bars i:nth-child(7){animation-delay:-1.3s}
+.app-floaty .live-bars i{transform:scaleY(.75)}
+.yapping-hero .live-bars i{animation:floaty-voice 2.4s ease-in-out infinite}
+.yapping-hero .live-bars i:nth-child(2){animation-delay:-.65s}
+.yapping-hero .live-bars i:nth-child(3){animation-delay:-1.15s}
+.yapping-hero .live-bars i:nth-child(4){animation-delay:-.35s}
+.yapping-hero .live-bars i:nth-child(5){animation-delay:-1.6s}
+.yapping-hero .live-bars i:nth-child(6){animation-delay:-.8s}
+.yapping-hero .live-bars i:nth-child(7){animation-delay:-1.3s}
+.yapping-hero:hover .live-bars i{animation:none}
 @keyframes floaty-voice{0%,100%{transform:scaleY(.4)}22%{transform:scaleY(.9)}43%{transform:scaleY(.55)}63%{transform:scaleY(1)}82%{transform:scaleY(.3)}}
 .yappman-hello{position:relative;width:290px;height:112px;margin-top:-8px}
 .yappman-hello svg{position:absolute;width:160px;height:67px;left:78px;top:-15px;fill:none;stroke:#9b8663;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}

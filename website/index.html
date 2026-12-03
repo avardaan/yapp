@@ -40,14 +40,15 @@ unavailable.after(note);
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function wireChomp(target,mouth){
-let hovered=false,frame=0,started=0;
+let hovered=false,frame=0,started=performance.now();
 function draw(opening=25){const a=opening*Math.PI/180;const x=120+120*Math.cos(a),y=120*Math.sin(a);mouth.setAttribute('d',`M120 120 L${x} ${120+y} A120 120 0 1 1 ${x} ${120-y} Z`)}
-function animate(now){if(!hovered||reduced.matches)return;draw(12+(Math.sin((now-started)/1000*Math.PI*4)+1)*12);frame=requestAnimationFrame(animate)}
+function animate(now){if(hovered||reduced.matches)return;draw(12+(Math.sin((now-started)/1000*Math.PI*4)+1)*12);frame=requestAnimationFrame(animate)}
 function stop(){cancelAnimationFrame(frame);draw()}
-target.addEventListener('mouseenter',()=>{hovered=true;started=performance.now();if(!reduced.matches)frame=requestAnimationFrame(animate)});
-target.addEventListener('mouseleave',()=>{hovered=false;stop()});
-reduced.addEventListener('change',()=>{stop();if(hovered&&!reduced.matches){started=performance.now();frame=requestAnimationFrame(animate)}});
-draw();
+function start(){cancelAnimationFrame(frame);if(!hovered&&!reduced.matches){started=performance.now();frame=requestAnimationFrame(animate)}}
+target.addEventListener('mouseenter',()=>{hovered=true;stop()});
+target.addEventListener('mouseleave',()=>{hovered=false;start()});
+reduced.addEventListener('change',()=>{stop();start()});
+draw();start();
 }
 wireChomp(document.querySelector('.yapping-hero'),document.getElementById('yapp-mouth'));
 wireChomp(document.querySelector('.brand'),document.querySelector('.brand-yappman path'));
