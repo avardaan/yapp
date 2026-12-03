@@ -27,9 +27,11 @@ choices or requirements change, not for routine implementation changes.
   hash, resumes and retries, and keeps it in ~/Library/Application Support/com.zeroslop.yapp/
   Models/<id>@<version>/, removing older versions. First launch (and the onboarding Preparing
   screen) shows one "Preparing… N%" step with the spinning yappman while it downloads.
-- Feature flags (`Features`, read once at launch, set with `defaults write`, no UI) ship
-  unfinished work turned off and inert. `experimentalModels`: Advanced → Live Dictation
-  (Nemotron streaming, downloaded when turned on). Off: no menu item; nothing of it runs or downloads. Remove a flag once its feature ships for everyone.
+- Feature flags: `Feature` (Support/Features.swift) lists each unfinished feature with a title and
+  summary; `Features.isOn(_:)` reads the `features` dictionary in yapp's preferences once at
+  launch (`defaults write com.zeroslop.yapp features -dict-add liveDictation -bool true`). No UI
+  yet. Off means inert: no menu item, nothing runs or downloads. `liveDictation`: Advanced →
+  Live Dictation (Nemotron streaming, downloaded when turned on). Remove a feature once it ships.
 
 ## Requirements and constraints
 

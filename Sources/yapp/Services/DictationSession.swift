@@ -28,9 +28,9 @@ final class DictationSession: ObservableObject {
     private var liveCapture: LiveCapture?
     /// Live Dictation: words forming while the shortcut is held. Never logged or kept.
     @Published private(set) var livePreview = ""
-    /// Behind Features.experimentalModels: with the flag off this is always false and nothing
+    /// Behind the liveDictation feature: with it off this is always false and nothing
     /// of Live Dictation runs. The saved preference is kept for when the flag is on.
-    @Published private(set) var liveDictation = Features.experimentalModels && UserDefaults.standard.bool(forKey: "liveDictation")
+    @Published private(set) var liveDictation = Features.isOn(.liveDictation) && UserDefaults.standard.bool(forKey: "liveDictation")
     /// Download or load progress while switching models, shown in the menu.
     @Published private(set) var modelActivity: String?
     private var recorder: AVAudioRecorder?
@@ -111,7 +111,7 @@ final class DictationSession: ObservableObject {
         do {
             // Live Dictation stays on across launches, but its model only downloads on request.
             // (--smoke-live, for testing only, lets the smoke check download it.)
-            let smokeLive = Features.experimentalModels && CommandLine.arguments.contains("--smoke-live")
+            let smokeLive = Features.isOn(.liveDictation) && CommandLine.arguments.contains("--smoke-live")
             if smokeLive { liveDictation = true }
             else if liveDictation && ModelStore.shared.location(of: LiveTranscriber.modelID) == nil { setLiveDictationPreference(false) }
             engine = try await loadEngine(live: liveDictation, title: "Preparing dictation", alwaysShowProgress: showProgress)
@@ -233,7 +233,7 @@ final class DictationSession: ObservableObject {
     /// the other one, as one "Preparing…" step. A hold during the switch waits for the new
     /// model, as at launch. On failure, yapp goes back to the default model.
     func setLiveDictation(_ on: Bool) {
-        guard Features.experimentalModels, on != liveDictation, phase == .ready || phase == .failed, modelActivity == nil else { return }
+        guard Features.isOn(.liveDictation), on != liveDictation, phase == .ready || phase == .failed, modelActivity == nil else { return }
         let started = ProcessInfo.processInfo.systemUptime
         let title = on ? "Preparing Live Dictation" : "Preparing dictation"
         Diagnostics.shared.record("model.switching", category: "Model", fields: ["live": String(on)])

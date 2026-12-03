@@ -44,7 +44,7 @@ struct YappMenu: View {
                 openWindow(id: DiagnosticsSharingView.windowID)
                 NSApp.activate(ignoringOtherApps: true)
             }))
-            if Features.experimentalModels {
+            if Features.isOn(.liveDictation) {
                 Toggle("Live Dictation", isOn: Binding(get: { session.liveDictation }, set: { session.setLiveDictation($0) }))
                     .disabled(session.modelActivity != nil || !(session.phase == .ready || session.phase == .failed))
                 if let activity = session.modelActivity {
