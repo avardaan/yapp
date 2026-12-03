@@ -10,10 +10,22 @@ struct SonoscopeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Sonoscope").font(.title2.weight(.semibold))
-                Spacer()
+            // Activity on the left; the model (a picker when the selector feature is on) on the right.
+            HStack {
                 Text(statusText).foregroundStyle(.secondary)
+                Spacer()
+                if Features.isOn(.sonoscopeModelSelector) {
+                    Picker("Model", selection: Binding(get: { session.dictationModelID },
+                                                       set: { session.setDictationModel($0) })) {
+                        ForEach(selectableModels, id: \.self) { Text($0).tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .disabled(session.modelActivity != nil || !(session.phase == .ready || session.phase == .failed))
+                    .help(session.liveDictation ? "Applies when Live Dictation is off." : "Speech model used for dictation")
+                } else {
+                    Text(session.currentModel).foregroundStyle(.secondary)
+                }
             }
 
             waveform
@@ -33,20 +45,6 @@ struct SonoscopeView: View {
                 .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
             }
 
-            if Features.isOn(.sonoscopeModelSelector) {
-                HStack {
-                    Text("Model").fontWeight(.semibold)
-                    Picker("Model", selection: Binding(get: { session.dictationModelID },
-                                                       set: { session.setDictationModel($0) })) {
-                        ForEach(selectableModels, id: \.self) { Text($0).tag($0) }
-                    }
-                    .labelsHidden()
-                    .disabled(session.modelActivity != nil || !(session.phase == .ready || session.phase == .failed))
-                    if session.liveDictation {
-                        Text("Applies when Live Dictation is off.").font(.callout).foregroundStyle(.secondary)
-                    }
-                }
-            }
         }
         .padding(20)
         .frame(minWidth: 520, minHeight: 380)
@@ -86,11 +84,11 @@ struct SonoscopeView: View {
     private var statusText: String {
         if let activity = session.modelActivity { return activity }
         switch session.phase {
-        case .recording: return "Listening · \(session.currentModel)"
-        case .transcribing: return "Transcribing · \(session.currentModel)"
+        case .recording: return "Listening"
+        case .transcribing: return "Transcribing"
         case .loading: return "Loading model…"
         case .failed: return "Model error"
-        default: return session.currentModel
+        default: return "Ready"
         }
     }
 
