@@ -3,6 +3,25 @@
     <channel>
         <title>Yapp</title>
         <item>
+            <title>0.1.8-beta.2</title>
+            <pubDate>Thu, 03 Dec 2026 02:58:39 -0800</pubDate>
+            <link>https://yapp.now/</link>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>10</sparkle:version>
+            <sparkle:shortVersionString>0.1.8-beta.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[yapp 0.1.8 Beta 2 switches to a more accurate speech model.
+
+- Dictation now uses Parakeet Ultra, a more accurate English model, at the same speed. On its next launch yapp prepares it once (about 630 MB download); the previous model is removed afterwards.
+- Pressing the shortcut while yapp is still preparing no longer looks like nothing happened: the "Preparing dictation…" pill gives a quick bounce instead.
+- The "Preparing dictation…" pill is tidier: smaller icon, even spacing, and a steady percentage.
+
+Dictation stays on your Mac: no audio or text ever leaves it.
+]]></description>
+            <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.8-beta.2/yapp-0.1.8-beta.2-arm64.zip" length="14159823" type="application/octet-stream" sparkle:edSignature="yK7QmqS27FVJRLw+Du5jfWzvDJH5H2IKjxoRvPHjKxBtixmU/YAZwkGBM/F1V4SXMJgXZnTSBy1qlOW9/liMDQ=="/>
+        </item>
+        <item>
             <title>0.1.8-beta.1</title>
             <pubDate>Thu, 03 Dec 2026 01:50:27 -0800</pubDate>
             <link>https://yapp.now/</link>
