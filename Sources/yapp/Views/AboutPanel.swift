@@ -34,10 +34,12 @@ enum AboutPanel {
             .font: NSFont.systemFont(ofSize: 12, weight: .regular),
             .paragraphStyle: paragraph
         ], range: NSRange(location: 0, length: credits.length))
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+        // People see the version only, e.g. "0.2.0 Beta 1". The build number exists for Sparkle.
+        let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
+            .replacingOccurrences(of: "-beta.", with: " Beta ")
+            .replacingOccurrences(of: "-rc.", with: " RC ")
         NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationVersion: "\(version)\nBuild \(build)",
+            .applicationVersion: "Version \(version)",
             .version: "",
             .applicationIcon: outlinedIcon,
             .credits: credits
