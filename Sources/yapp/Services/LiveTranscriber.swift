@@ -1,8 +1,8 @@
 import AVFoundation
 import FluidAudio
 
-/// Live Dictation's streaming model: NVIDIA Nemotron Speech Streaming 0.6B (English, 560 ms
-/// chunks) through FluidAudio, downloaded by ModelStore the first time Live Dictation is turned on.
+/// Live Captions's streaming model: NVIDIA Nemotron Speech Streaming 0.6B (English, 560 ms
+/// chunks) through FluidAudio, downloaded by ModelStore the first time Live Captions is turned on.
 final class LiveTranscriber: FileTranscriber {
     let modelName = "nvidia/nemotron-speech-streaming-en-0.6b"
 

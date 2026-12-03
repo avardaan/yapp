@@ -78,7 +78,7 @@ struct ActivityIndicatorView: View {
                             }
                         }
                     }
-                    // Live Dictation: the newest words, truncated at the start.
+                    // Live Captions: the newest words, truncated at the start.
                     if !preview.isEmpty {
                         Text(preview)
                             .font(Font(Self.textFont))

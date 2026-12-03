@@ -90,6 +90,6 @@ Sparkle 2.10.1 is BSD licensed with additional upstream notices; its full LICENS
 is bundled with the app.
 
 FluidAudio is Apache 2.0 licensed. Parakeet TDT 0.6B v3 is NVIDIA's and Parakeet Ultra is Moondream's post-training of it, both under CC BY 4.0
-(`Resources/Licenses/Parakeet-NOTICE`); Nemotron, used by experimental Live Dictation, is
+(`Resources/Licenses/Parakeet-NOTICE`); Nemotron, used by experimental Live Captions, is
 under the NVIDIA Open Model License (`Resources/Licenses/Nemotron-NOTICE`).
 These upstream licenses remain in force.

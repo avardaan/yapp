@@ -1,7 +1,7 @@
 {
   "defaults": {
     "dictation": "moondream/parakeet-ultra",
-    "liveDictation": "nvidia/nemotron-speech-streaming-en-0.6b"
+    "liveCaptions": "nvidia/nemotron-speech-streaming-en-0.6b"
   },
   "models": [
     {

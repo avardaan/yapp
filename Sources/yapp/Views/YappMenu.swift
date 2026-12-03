@@ -48,8 +48,8 @@ struct YappMenu: View {
                 openWindow(id: DiagnosticsSharingView.windowID)
                 NSApp.activate(ignoringOtherApps: true)
             }))
-            if Features.isOn(.liveDictation) {
-                Toggle("Live Captions", isOn: Binding(get: { session.liveDictation }, set: { session.setLiveDictation($0) }))
+            if Features.isOn(.liveCaptions) {
+                Toggle("Live Captions", isOn: Binding(get: { session.liveCaptions }, set: { session.setLiveCaptions($0) }))
                     .disabled(session.modelActivity != nil || !(session.phase == .ready || session.phase == .failed))
                 if let activity = session.modelActivity {
                     Text(activity)

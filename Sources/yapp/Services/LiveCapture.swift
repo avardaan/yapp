@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Microphone capture for Live Dictation. Each buffer from the input tap goes, in order, to
+/// Microphone capture for Live Captions. Each buffer from the input tap goes, in order, to
 /// the streaming model, and the same audio is written to a temporary file for the silence
 /// check. Normal dictation keeps using AVAudioRecorder.
 final class LiveCapture {

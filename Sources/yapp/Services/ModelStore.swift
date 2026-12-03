@@ -14,7 +14,7 @@ actor ModelStore {
     /// The model catalog, Resources/models.json: every model yapp can install, keyed by its
     /// Hugging Face id, with the pinned Core ML source(s) to download and the engine that runs it.
     struct Catalog: Decodable {
-        struct Defaults: Decodable { let dictation: String; let liveDictation: String }
+        struct Defaults: Decodable { let dictation: String; let liveCaptions: String }
         let defaults: Defaults
         let models: [Entry]
     }
@@ -57,7 +57,7 @@ actor ModelStore {
         guard let url = Bundle.main.url(forResource: "models", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let catalog = try? JSONDecoder().decode(Catalog.self, from: data) else {
-            return Catalog(defaults: .init(dictation: "", liveDictation: ""), models: [])
+            return Catalog(defaults: .init(dictation: "", liveCaptions: ""), models: [])
         }
         return catalog
     }()

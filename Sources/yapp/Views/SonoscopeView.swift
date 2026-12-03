@@ -58,7 +58,7 @@ struct SonoscopeView: View {
         }
     }
 
-    /// Plain, selectable text (not a box): the last transcript, or Live Dictation's preview while
+    /// Plain, selectable text (not a box): the last transcript, or Live Captions's preview while
     /// recording. Clear empties it.
     private var transcriptArea: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -126,7 +126,7 @@ private struct ModelList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(ModelStore.catalog.models, id: \.id) { entry in row(entry) }
-            if session.liveDictation {
+            if session.liveCaptions {
                 Text("Applies when Live Captions is off.").font(.callout).foregroundStyle(.secondary)
                     .padding(.horizontal, 10).padding(.top, 6)
             }
