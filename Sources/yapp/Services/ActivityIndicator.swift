@@ -93,8 +93,7 @@ final class ActivityIndicator: ObservableObject {
     /// A notice or model download/load progress, shown when nothing else is.
     static func message(for session: DictationSession) -> String? {
         guard session.phase != .recording, session.phase != .transcribing, !session.waitingForModel else { return nil }
-        let tutorialPreparing = FirstLaunchGuide.shared.practiceID != nil && !FirstLaunchGuide.shared.practice.isPrepared
-        return session.notice ?? (tutorialPreparing ? nil : session.modelActivity)
+        return session.notice ?? session.modelActivity
     }
 
     /// Must match ActivityIndicatorView's layout, plus the 4 pt margin on each side.

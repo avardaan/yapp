@@ -33,8 +33,6 @@ final class DictationSession: ObservableObject {
     @Published private(set) var liveDictation = Features.experimentalModels && UserDefaults.standard.bool(forKey: "liveDictation")
     /// Download or load progress while switching models, shown in the menu.
     @Published private(set) var modelActivity: String?
-    /// The percentage in modelActivity, for the onboarding Preparing screen.
-    var preparingPercent: Int? { modelActivity.flatMap { Int($0.split(separator: " ").last?.dropLast() ?? "") } }
     private var recorder: AVAudioRecorder?
     private var audioURL: URL?
     private var initialized = false
@@ -93,7 +91,9 @@ final class DictationSession: ObservableObject {
         cancelRecording()
     }
 
-    func prepare() async {
+    /// Loads the default model, downloading it first if needed. `showProgress` shows the
+    /// "Preparing dictation… N%" pill even when no download is needed (onboarding).
+    func prepare(showProgress: Bool = false) async {
         guard !initialized else { return }
         initialized = true
         let loadStarted = ProcessInfo.processInfo.systemUptime
@@ -104,7 +104,7 @@ final class DictationSession: ObservableObject {
             let smokeLive = Features.experimentalModels && CommandLine.arguments.contains("--smoke-live")
             if smokeLive { liveDictation = true }
             else if liveDictation && ModelStore.shared.location(of: LiveTranscriber.modelID) == nil { setLiveDictationPreference(false) }
-            engine = try await loadEngine(live: liveDictation, title: "Preparing dictation", alwaysShowProgress: false)
+            engine = try await loadEngine(live: liveDictation, title: "Preparing dictation", alwaysShowProgress: showProgress)
             recordModelReady(since: loadStarted)
             modelBecameReady()
             if let index = CommandLine.arguments.firstIndex(of: "--smoke-audio"), CommandLine.arguments.count > index + 1 {

@@ -38,7 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--about") { AboutPanel.show() }
         FirstLaunchGuide.shared.start()
         requestLaunchPermissions()
-        Task { await DictationSession.shared.prepare() }
+        // During onboarding the model is prepared once the screen dims (FirstLaunchGuide).
+        if !FirstLaunchGuide.shared.isPending { Task { await DictationSession.shared.prepare() } }
     }
 
     private func requestLaunchPermissions() {

@@ -83,6 +83,9 @@ final class FirstLaunchGuide {
         timer?.invalidate(); timer = nil
         practice.begin(prepared: phase == .ready)
         ActivityIndicator.shared.refreshForTutorial()
+        // First launch: prepare the model now, behind the dimmed screen, with the pill showing
+        // "Preparing dictation… N%". The practice starts once it is ready. No-op if already prepared.
+        Task { await DictationSession.shared.prepare(showProgress: true) }
         for screen in NSScreen.screens {
             let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             panel.isOpaque = false
@@ -241,6 +244,8 @@ final class GuideCanvas: NSView {
     private func refresh() {
         closeHint.isHidden = stage != .result
         outputScroll.isHidden = stage == .preparing
+        // While preparing, only the dimmed screen and the activity pill are shown.
+        instruction.isHidden = stage == .preparing
         needsLayout = true
         needsDisplay = true
     }
@@ -371,13 +376,7 @@ private struct TutorialInstruction: View {
     var body: some View {
         Group {
             if stage == .preparing {
-                HStack(spacing: 12) {
-                    TutorialPreparationSpinner()
-                    // "Preparing 42%" while the model downloads and loads; "Preparing" otherwise.
-                    Text(session.preparingPercent.map { "Preparing \($0)%" } ?? "Preparing")
-                        .font(.system(size: 20, weight: .medium))
-                        .monospacedDigit()
-                }
+                EmptyView()
             } else if stage == .processing {
                 Text("Transcribing…").font(.system(size: 20, weight: .medium))
             } else if stage == .listening {
@@ -403,20 +402,6 @@ private struct TutorialInstruction: View {
 }
 
 /// An indeterminate amber ring; never suggests a fabricated loading percentage.
-private struct TutorialPreparationSpinner: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let gold = Color(red: 244 / 255, green: 178 / 255, blue: 65 / 255)
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
-            // The spinning yappman, as in the activity pill while a model is prepared.
-            PacmanMark(opening: 25).fill(gold)
-                .frame(width: 20, height: 20)
-                .rotationEffect(.degrees(reduceMotion ? 0 : (timeline.date.timeIntervalSinceReferenceDate * 240).truncatingRemainder(dividingBy: 360)))
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// Mirrors the MacBook Globe/fn legends; the physical key remains the only action.
 private struct TutorialKeyVisual: View {
     @ObservedObject var session: DictationSession
