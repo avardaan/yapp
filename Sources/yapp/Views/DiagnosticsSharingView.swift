@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// Type scale: one title, then body text only. Headings are body semibold, descriptions
+/// are body secondary, and the installation ID is body monospaced.
 struct DiagnosticsSharingView: View {
     static let windowID = "diagnostics-sharing"
     @Environment(\.dismissWindow) private var dismissWindow
@@ -8,25 +10,23 @@ struct DiagnosticsSharingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Share Diagnostics")
                     .font(.title2.weight(.semibold))
                 Text("Help improve yapp by sharing diagnostic logs.")
                     .foregroundStyle(.secondary)
             }
 
-            VStack(alignment: .leading, spacing: 14) {
-                Label("App version, model loading times, and dictation outcomes.", systemImage: "waveform.path")
-                Label("No audio, transcripts, or clipboard contents are included.", systemImage: "lock.shield")
+            VStack(alignment: .leading, spacing: 10) {
+                point("waveform.path", "App version, model loading times, and dictation outcomes.")
+                point("lock.shield", "No audio, transcripts, or clipboard contents are included.")
             }
-            .font(.body)
-            .fixedSize(horizontal: false, vertical: true)
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(sharing.isOn ? "Sharing is on" : "Sharing is off")
-                    .fontWeight(.medium)
+                    .fontWeight(.semibold)
                 Text(status)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -35,11 +35,10 @@ struct DiagnosticsSharingView: View {
             if sharing.isOn, let id = sharing.installationID {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Your installation ID")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .fontWeight(.semibold)
                     HStack(spacing: 8) {
                         Text(id.uuidString.lowercased())
-                            .font(.system(.callout, design: .monospaced))
+                            .font(.body.monospaced())
                             .textSelection(.enabled)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -71,8 +70,9 @@ struct DiagnosticsSharingView: View {
                     .disabled(!sharing.isAvailable)
                 }
             }
-            .controlSize(.regular)
         }
+        .font(.body)
+        .controlSize(.regular)
         .padding(24)
         .frame(width: 400, alignment: .leading)
         .onAppear {
@@ -81,6 +81,17 @@ struct DiagnosticsSharingView: View {
         }
         .onDisappear {
             Diagnostics.shared.record("sharing.dialog_closed", category: "Diagnostics")
+        }
+    }
+
+    /// Icons share one fixed-width column so both lines of text start at the same x.
+    private func point(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
