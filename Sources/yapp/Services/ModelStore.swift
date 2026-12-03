@@ -116,7 +116,10 @@ actor ModelStore {
         }
         let download = download ?? Int64(entry.downloadMB ?? 0) * 1_000_000
         let storage = download + Int64(entry.cacheMB ?? 0) * 1_000_000 + 500_000_000
-        if let free = try? root.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
+        // Ask the nearest folder that exists: on a fresh install, yapp's own isn't there yet.
+        var volume = root
+        while !FileManager.default.fileExists(atPath: volume.path), volume.pathComponents.count > 1 { volume.deleteLastPathComponent() }
+        if let free = try? volume.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
            free < storage {
             return .notEnoughStorage(needed: storage, available: free)
         }
