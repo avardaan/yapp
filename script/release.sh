@@ -17,10 +17,12 @@ fi
 security find-identity -v -p codesigning | grep -F "\"$IDENTITY\"" >/dev/null || {
     echo "Missing valid signing identity: $IDENTITY" >&2; exit 1;
 }
-# Bundle exactly these files, so nothing else left in Models/ can slip into a release.
+# Models/<model>/ holds one folder per model. Whisper is always bundled, as exactly these files.
+# Other models are bundled only when listed, e.g. YAPP_EXTRA_MODELS="parakeet-tdt-0.6b-v3".
+EXTRA_MODELS="${YAPP_EXTRA_MODELS:-}"
 MODEL_ASSETS=(AudioEncoder.mlmodelc MelSpectrogram.mlmodelc TextDecoder.mlmodelc tokenizer.json tokenizer_config.json config.json generation_config.json)
 for asset in "${MODEL_ASSETS[@]}"; do
-    [[ -e "Models/$asset" ]] || { echo "Missing bundled model asset: $asset" >&2; exit 1; }
+    [[ -e "Models/whisper-base.en/$asset" ]] || { echo "Missing bundled model asset: $asset" >&2; exit 1; }
 done
 swift build -c release
 BIN=$(swift build -c release --show-bin-path)
@@ -35,11 +37,16 @@ DIAG_KEY=$(security find-generic-password -a "$USER" -s yapp-diagnostics-ingest-
 }
 /usr/libexec/PlistBuddy -c "Add :YappDiagnosticsKey string $DIAG_KEY" "$APP/Contents/Info.plist"
 cp Resources/yapp.icns "$APP/Contents/Resources/yapp.icns"
-for asset in "${MODEL_ASSETS[@]}"; do ditto "Models/$asset" "$APP/Contents/Resources/Models/$asset"; done
+for asset in "${MODEL_ASSETS[@]}"; do ditto "Models/whisper-base.en/$asset" "$APP/Contents/Resources/Models/whisper-base.en/$asset"; done
+for model in $EXTRA_MODELS; do
+    [[ -d "Models/$model" ]] || { echo "Missing extra model folder: Models/$model" >&2; exit 1; }
+    ditto "Models/$model" "$APP/Contents/Resources/Models/$model"
+    echo "Bundled extra model: $model"
+done
 cp Vendor/WhisperKit/LICENSE "$APP/Contents/Resources/Licenses/WhisperKit-LICENSE"
 cp Vendor/WhisperKit/NOTICES "$APP/Contents/Resources/Licenses/WhisperKit-NOTICES"
 cp Resources/Licenses/Whisper-LICENSE "$APP/Contents/Resources/Licenses/Whisper-LICENSE"
-# FluidAudio ships for the experimental models behind Features.experimentalModels; no model of theirs is bundled.
+# FluidAudio ships for the experimental models behind Features.experimentalModels; their models are bundled only via YAPP_EXTRA_MODELS.
 cp .build/checkouts/FluidAudio/LICENSE "$APP/Contents/Resources/Licenses/FluidAudio-LICENSE"
 cp Resources/Licenses/Parakeet-NOTICE "$APP/Contents/Resources/Licenses/Parakeet-NOTICE"
 cp Resources/Licenses/Nemotron-NOTICE "$APP/Contents/Resources/Licenses/Nemotron-NOTICE"

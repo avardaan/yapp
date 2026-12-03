@@ -23,7 +23,8 @@ choices or requirements change, not for routine implementation changes.
   `base.en` and its tokenizer, loaded at launch. The model is not supplied by macOS.
 - Feature flags (`Features`, read once at launch, set with `defaults write`, no UI) ship
   unfinished work turned off and inert. `experimentalModels`: Parakeet TDT 0.6B v3 via
-  FluidAudio as the default model when its files are present (not bundled), and Advanced →
+  FluidAudio as the default model when its files are present (bundled only with
+  YAPP_EXTRA_MODELS; local models live in Models/<model>/, never committed), and Advanced →
   Live Dictation (Nemotron streaming, downloaded on request). Off: Whisper only, no FluidAudio
   code runs, nothing downloads. Remove a flag once its feature ships for everyone.
 

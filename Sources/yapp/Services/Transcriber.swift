@@ -34,7 +34,7 @@ final class Transcriber: FileTranscriber {
         return try await engine.transcribe(audioPath: url.path, decodeOptions: options).map(\.text).joined(separator: " ")
     }
 
-    private static func bundledModel(_ assets: [String], in folder: String = "Models") throws -> URL {
+    private static func bundledModel(_ assets: [String], in folder: String = "Models/whisper-base.en") throws -> URL {
         let model = Bundle.main.resourceURL!.appendingPathComponent(folder)
         for name in assets where !FileManager.default.fileExists(atPath: model.appendingPathComponent(name).path) {
             throw NSError(domain: "yapp", code: 1, userInfo: [NSLocalizedDescriptionKey: "Missing bundled model asset: \(name). Run the build script again."])
