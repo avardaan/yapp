@@ -10,42 +10,21 @@ struct SonoscopeView: View {
     private let gold = Color(red: 244 / 255, green: 178 / 255, blue: 65 / 255)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // Activity on the left; the model (a picker when the selector feature is on) on the right.
-            HStack {
-                Text(statusText).foregroundStyle(.secondary)
-                Spacer()
-                if Features.isOn(.sonoscopeModelSelector) {
-                    Button { showingModels.toggle() } label: {
-                        HStack(spacing: 4) {
-                            Text(session.dictationModelID).lineLimit(1).fixedSize()
-                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .popover(isPresented: $showingModels, arrowEdge: .bottom) { ModelList() }
-                } else {
-                    Text(session.currentModel).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            // In a tall window the waveform and transcript take about 30% of the height each and sit
+            // in the middle; in a small one they share what's there.
+            GeometryReader { geometry in
+                let section = max(110, geometry.size.height * 0.3)
+                VStack(alignment: .leading, spacing: 20) {
+                    waveform
+                        .frame(height: section)
+                        .background(Color.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 10))
+                    transcriptArea
+                        .frame(height: section)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-
-            waveform
-                .frame(height: 120)
-                .background(Color.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 10))
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Transcript").fontWeight(.semibold)
-                ScrollView {
-                    Text(shownText.isEmpty ? "Hold the shortcut and speak." : shownText)
-                        .foregroundStyle(shownText.isEmpty ? .secondary : .primary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .padding(10)
-                }
-                .frame(minHeight: 90)
-                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-            }
-
         }
         .padding(20)
         .frame(minWidth: 520, minHeight: 380)
@@ -56,6 +35,54 @@ struct SonoscopeView: View {
         .onDisappear {
             scope.isWatching = false
             session.scopeTranscript = ""
+        }
+    }
+
+    /// Activity on the left; the model (a picker when the selector feature is on) on the right.
+    private var header: some View {
+        HStack {
+            Text(statusText).foregroundStyle(.secondary)
+            Spacer()
+            if Features.isOn(.sonoscopeModelSelector) {
+                Button { showingModels.toggle() } label: {
+                    HStack(spacing: 4) {
+                        Text(session.dictationModelID).lineLimit(1).fixedSize()
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                    }
+                }
+                .buttonStyle(.bordered)
+                .popover(isPresented: $showingModels, arrowEdge: .bottom) { ModelList() }
+            } else {
+                Text(session.currentModel).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Plain text, editable when clicked into (scratch space for comparing results); a live
+    /// preview while recording with Live Dictation. Clear empties it.
+    private var transcriptArea: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Transcript").fontWeight(.semibold)
+                Spacer()
+                Button("Clear") { session.scopeTranscript = "" }
+                    .buttonStyle(.borderless)
+                    .disabled(session.scopeTranscript.isEmpty)
+            }
+            if session.phase == .recording && !session.livePreview.isEmpty {
+                ScrollView { Text(session.livePreview).frame(maxWidth: .infinity, alignment: .topLeading) }
+            } else {
+                TextEditor(text: $session.scopeTranscript)
+                    .font(.body)
+                    .scrollContentBackground(.hidden)
+                    .background(.clear)
+                    .overlay(alignment: .topLeading) {
+                        if session.scopeTranscript.isEmpty {
+                            Text("Hold the shortcut and speak.").foregroundStyle(.tertiary)
+                                .padding(.leading, 5).allowsHitTesting(false)
+                        }
+                    }
+            }
         }
     }
 
@@ -76,10 +103,6 @@ struct SonoscopeView: View {
             }
         }
         .accessibilityLabel("Audio waveform")
-    }
-
-    private var shownText: String {
-        session.phase == .recording && !session.livePreview.isEmpty ? session.livePreview : session.scopeTranscript
     }
 
     private var statusText: String {
