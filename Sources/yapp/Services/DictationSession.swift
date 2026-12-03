@@ -149,7 +149,7 @@ final class DictationSession: ObservableObject {
     /// selector is on.
     var dictationModelID: String {
         if Features.isOn(.sonoscopeModelSelector), let chosen = UserDefaults.standard.string(forKey: "dictationModel"),
-           ModelStore.entry(chosen)?.engine == "fluidaudio-parakeet" { return chosen }
+           ModelStore.entry(chosen) != nil { return chosen }
         return ModelStore.catalog.defaults.dictation
     }
 
@@ -212,12 +212,12 @@ final class DictationSession: ObservableObject {
     private func loadEngine(live: Bool, title: String, alwaysShowProgress: Bool) async throws -> Engine {
         // Which model each role uses is set in Resources/models.json ("defaults").
         let id = live ? ModelStore.catalog.defaults.liveDictation : dictationModelID
-        return try await loadEngine(id: id, title: title, alwaysShowProgress: alwaysShowProgress)
+        return try await loadEngine(id: id, live: live, title: title, alwaysShowProgress: alwaysShowProgress)
     }
 
-    private func loadEngine(id: String, title: String, alwaysShowProgress: Bool) async throws -> Engine {
+    private func loadEngine(id: String, live: Bool, title: String, alwaysShowProgress: Bool) async throws -> Engine {
         let downloading = ModelStore.shared.location(of: id) == nil
-        guard downloading || alwaysShowProgress else { return try await load(id) { _ in } }
+        guard downloading || alwaysShowProgress else { return try await load(id, live: live) { _ in } }
         var percent = 0
         var finished = false
         // Progress callbacks and the easing timer can arrive after loading ends; ignore them then,
@@ -235,17 +235,21 @@ final class DictationSession: ObservableObject {
             }
         }
         defer { finished = true; easing.cancel(); modelActivity = nil }
-        return try await load(id) { fraction in
+        return try await load(id, live: live) { fraction in
             Task { @MainActor in if downloading { report(Int(fraction * 90)) } }
         }
     }
 
-    private func load(_ id: String, progress: @escaping @Sendable (Double) -> Void) async throws -> Engine {
+    /// `live`: Live Dictation streams through the model while recording; otherwise every model,
+    /// streaming ones included, transcribes the finished recording.
+    private func load(_ id: String, live: Bool, progress: @escaping @Sendable (Double) -> Void) async throws -> Engine {
         let folder = try await modelFolder(id, progress: progress)
         do {
             let entry = ModelStore.entry(id)
             switch entry?.engine {
-            case "fluidaudio-nemotron-streaming": return .live(try await LiveTranscriber.load(from: folder))
+            case "fluidaudio-nemotron-streaming":
+                let transcriber = try await LiveTranscriber.load(from: folder)
+                return live ? .live(transcriber) : .standard(transcriber)
             case "fluidaudio-parakeet": return .standard(try await ParakeetTranscriber.load(id, variant: entry?.variant, from: folder))
             default: throw ModelStore.StoreError.unknownModel(id)
             }

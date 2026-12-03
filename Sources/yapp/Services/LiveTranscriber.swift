@@ -3,7 +3,9 @@ import FluidAudio
 
 /// Live Dictation's streaming model: NVIDIA Nemotron Speech Streaming 0.6B (English, 560 ms
 /// chunks) through FluidAudio, downloaded by ModelStore the first time Live Dictation is turned on.
-final class LiveTranscriber {
+final class LiveTranscriber: FileTranscriber {
+    let modelName = "nvidia/nemotron-speech-streaming-en-0.6b"
+
 
     private let manager: StreamingNemotronAsrManager
     private init(manager: StreamingNemotronAsrManager) { self.manager = manager }
@@ -25,7 +27,11 @@ final class LiveTranscriber {
         return await manager.getPartialTranscript()
     }
 
-    /// For the --smoke-audio check: streams a file through the model as the microphone would.
+    /// Batch use (a normal dictation model, or the --smoke-audio check): streams a finished
+    /// recording through the model in one pass.
+    func transcribe(_ url: URL) async throws -> String { try await transcribe(file: url) }
+
+    /// Streams a file through the model as the microphone would.
     func transcribe(file url: URL) async throws -> String {
         await begin()
         let file = try AVAudioFile(forReading: url)

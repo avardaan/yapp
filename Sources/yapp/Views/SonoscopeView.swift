@@ -93,6 +93,6 @@ struct SonoscopeView: View {
     }
 
     private var selectableModels: [String] {
-        ModelStore.catalog.models.filter { $0.engine == "fluidaudio-parakeet" }.map(\.id)
+        ModelStore.catalog.models.map(\.id)
     }
 }
