@@ -99,10 +99,21 @@ final class ActivityIndicator: ObservableObject {
     /// Width of a message pill (without the 4 pt margins). A percentage is measured as "100%" in
     /// tabular digits, so the pill keeps one width and position while the number counts up.
     static func messageWidth(_ message: String) -> CGFloat {
-        let steady = message.replacingOccurrences(of: #"\d+%"#, with: "100%", options: .regularExpression)
+        let parts = messageParts(message)
         let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
-        return ceil(14 + 15 + 8 + (steady as NSString).size(withAttributes: [.font: font]).width + 1 + 14)
+        let label = ceil((parts.label as NSString).size(withAttributes: [.font: font]).width)
+        let percent = parts.percent == nil ? 0 : 5 + percentSlot
+        return 12 + 14 + 7 + label + percent + 12
     }
+
+    /// "Preparing dictation… 42%" → ("Preparing dictation…", "42%"); other messages have no percent.
+    static func messageParts(_ message: String) -> (label: String, percent: String?) {
+        guard let range = message.range(of: #" \d+%$"#, options: .regularExpression) else { return (message, nil) }
+        return (String(message[..<range.lowerBound]), String(message[range].dropFirst()))
+    }
+
+    /// Room for "100%" in tabular digits, so the pill never changes width as the number climbs.
+    static let percentSlot = ceil(("100%" as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)]).width)
 
     /// Must match ActivityIndicatorView's layout, plus the 4 pt margin on each side.
     static func size(for session: DictationSession) -> NSSize {
@@ -110,7 +121,8 @@ final class ActivityIndicator: ObservableObject {
             (text as NSString).size(withAttributes: [.font: ActivityIndicatorView.textFont]).width
         }
         if let message = message(for: session) {
-            return NSSize(width: ceil(4 + messageWidth(message) + 4), height: 40)
+            // 8 pt side margins leave room for the bounce's grow; 4 pt above and below as elsewhere.
+            return NSSize(width: ceil(8 + messageWidth(message) + 8), height: 40)
         }
         let preview = session.phase == .recording ? session.livePreview : ""
         guard !preview.isEmpty else { return NSSize(width: 104, height: 40) }

@@ -7,8 +7,10 @@ choices or requirements change, not for routine implementation changes.
 
 - Native macOS menu-bar app: SwiftUI UI with small AppKit bridges. No Dock icon
   or main window; a nonactivating activity bar, About dialog, and on-demand diagnostic sharing dialog are allowed.
-- Holding the shortcut during model loading shows an indeterminate preparation pill;
-  continue into recording only if still held when ready. Early release cancels.
+- Holding the shortcut during a quick model load shows an indeterminate preparation pill;
+  continue into recording only if still held when ready. Early release cancels. While a
+  "Preparing… N%" step is showing (download or model switch), the shortcut does nothing but
+  bounce the pill.
 - Flow: hold shortcut → capture focused input → record audio → release → reject
   near-silence → transcribe locally → filter non-speech labels → validate focus
   → paste → delete temporary audio.

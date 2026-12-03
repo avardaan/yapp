@@ -42,7 +42,17 @@ final class DictationSession: ObservableObject {
     private var insertionTarget: TextInsertion.Target?
     private var tutorialID: UUID?
 
+    /// Counts presses made while a model is being prepared; the pill shakes on each.
+    @Published private(set) var nudges = 0
+
     func shortcutPressed() {
+        // While "Preparing… N%" is showing, dictation isn't available yet: don't start or queue
+        // one, just shake the pill so it's clear why.
+        if modelActivity != nil {
+            nudges += 1
+            Diagnostics.shared.record("shortcut.ignored", category: "Shortcut", fields: ["reason": "preparing"])
+            return
+        }
         guard (phase == .ready || phase == .loading), !shortcutOwnsRecording else {
             Diagnostics.shared.record("shortcut.ignored", category: "Shortcut", fields: ["reason": shortcutOwnsRecording ? "already_held" : String(describing: phase)])
             return

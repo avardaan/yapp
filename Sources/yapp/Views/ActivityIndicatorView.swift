@@ -31,20 +31,29 @@ struct ActivityIndicatorView: View {
             let preparing = session.waitingForModel && session.phase != .recording && !processing
             let opening = reduceMotion || preparing ? 25 : 12 + (sin(tick * 9) + 1) * 12
             if let message = ActivityIndicator.message(for: session) {
-                HStack(spacing: 8) {
+                let parts = ActivityIndicator.messageParts(message)
+                HStack(spacing: 7) {
                     // Spins for the whole time a model is being prepared.
-                    PacmanMark(opening: 25).fill(gold).frame(width: 15, height: 15)
+                    PacmanMark(opening: 25).fill(gold).frame(width: 14, height: 14)
                         .rotationEffect(.degrees(session.modelActivity != nil && session.notice == nil && !reduceMotion
                                                  ? (tick * 240).truncatingRemainder(dividingBy: 360) : 0))
-                    Text(message)
-                        .font(Font(Self.textFont))
-                        .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.85))
+                    Text(parts.label)
+                        .foregroundStyle(.white.opacity(0.88))
                         .fixedSize()
-                    Spacer(minLength: 0)
+                    if let percent = parts.percent {
+                        // A fixed slot, right-aligned, so the pill keeps its width and padding.
+                        Text(percent)
+                            .foregroundStyle(.white.opacity(0.55))
+                            .frame(width: ActivityIndicator.percentSlot, alignment: .trailing)
+                            .padding(.leading, -2)
+                    }
                 }
-                .padding(.horizontal, 14)
+                .font(Font(Self.textFont))
+                .monospacedDigit()
+                .padding(.horizontal, 12)
                 .frame(width: ActivityIndicator.messageWidth(message), height: 32)
+                .modifier(Shake(progress: CGFloat(reduceMotion ? 0 : session.nudges)))
+                .animation(reduceMotion ? nil : .linear(duration: 0.55), value: session.nudges)
                 .background(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255).opacity(0.99), in: Capsule())
                 .overlay(Capsule().strokeBorder(.white.opacity(0.03), lineWidth: 0.5))
                 .accessibilityElement(children: .ignore)
@@ -89,5 +98,25 @@ struct ActivityIndicatorView: View {
                 .accessibilityLabel(preparing ? "yapp preparing dictation" : processing ? "yapp transcribing" : "yapp recording")
             }
         }
+    }
+}
+
+/// "Not yet": a quick hop and pop that settles, played when the shortcut is pressed while a model
+/// is still being prepared. Each press adds 1 to `progress`; the fractional part drives one bounce.
+struct Shake: GeometryEffect {
+    var progress: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let t = progress - progress.rounded(.down)
+        let decay = (1 - t) * (1 - t)
+        let hop = -3 * abs(sin(t * .pi * 2.5)) * decay          // up, down, smaller up, settle
+        let pop = 1 + 0.05 * sin(t * .pi * 2.5) * decay          // slight grow and shrink
+        let transform = CGAffineTransform(translationX: size.width / 2, y: size.height / 2)
+            .scaledBy(x: pop, y: pop)
+            .translatedBy(x: -size.width / 2, y: -size.height / 2 + hop)
+        return ProjectionTransform(transform)
     }
 }
