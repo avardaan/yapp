@@ -7,7 +7,7 @@ protocol FileTranscriber: AnyObject {
     func transcribe(_ url: URL) async throws -> String
 }
 
-/// The default model: Whisper base.en, downloaded by ModelStore.
+/// The fallback model: Whisper base.en, downloaded by ModelStore if Parakeet can't be prepared.
 final class Transcriber: FileTranscriber {
     static let modelName = "whisper-base.en"
     static let modelID = "whisper-base.en"

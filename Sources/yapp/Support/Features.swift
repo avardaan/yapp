@@ -5,8 +5,8 @@ import Foundation
 ///   defaults write com.zeroslop.yapp experimentalModels -bool true
 /// then relaunch. Remove a flag once its feature ships for everyone.
 enum Features {
-    /// Parakeet as the default model (when its files are present) and Advanced → Live Dictation
-    /// (Nemotron, downloaded on request). Off: Whisper only, and no FluidAudio code runs.
+    /// Advanced → Live Dictation (Nemotron streaming, downloaded when turned on). Off: no menu
+    /// item, and nothing of Live Dictation runs or downloads.
     static let experimentalModels = UserDefaults.standard.bool(forKey: "experimentalModels")
 
     /// For diagnostics: the flags that are on, e.g. "experimentalModels", or "none".

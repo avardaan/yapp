@@ -21,17 +21,15 @@ choices or requirements change, not for routine implementation changes.
 - Updates: Sparkle 2 is initialized only by Check for Updates…; no scheduled checks,
   automatic downloads/installs, or profiling. HTTPS appcast is published by Pages;
   archives on GitHub Releases require Ed25519 signatures. Private key stays in Keychain.
-- AVFoundation captures microphone audio. WhisperKit/Core ML runs Whisper `base.en`,
-  loaded at launch. Models are not bundled or supplied by macOS: `ModelStore` downloads each
+- AVFoundation captures microphone audio. FluidAudio/Core ML runs NVIDIA Parakeet TDT 0.6B v3,
+  loaded at launch; WhisperKit's Whisper `base.en` is the fallback if Parakeet can't be prepared. Models are not bundled or supplied by macOS: `ModelStore` downloads each
   from Hugging Face commits pinned in code, verifies every file against Hugging Face's published
   hash, resumes and retries, and keeps it in ~/Library/Application Support/com.zeroslop.yapp/
   Models/<id>@<version>/, removing older versions. First launch (and the onboarding Preparing
   screen) shows one "Preparing… N%" step with the spinning yappman while it downloads.
 - Feature flags (`Features`, read once at launch, set with `defaults write`, no UI) ship
-  unfinished work turned off and inert. `experimentalModels`: Parakeet TDT 0.6B v3 via
-  FluidAudio as the default model, and Advanced → Live Dictation (Nemotron streaming,
-  downloaded when turned on). Off: Whisper only, no FluidAudio
-  code runs, nothing downloads. Remove a flag once its feature ships for everyone.
+  unfinished work turned off and inert. `experimentalModels`: Advanced → Live Dictation
+  (Nemotron streaming, downloaded when turned on). Off: no menu item; nothing of it runs or downloads. Remove a flag once its feature ships for everyone.
 
 ## Requirements and constraints
 

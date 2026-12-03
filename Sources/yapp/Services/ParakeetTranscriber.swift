@@ -1,8 +1,8 @@
 import Foundation
 import FluidAudio
 
-/// Experimental default model (Features.experimentalModels): NVIDIA Parakeet TDT 0.6B v3 through
-/// FluidAudio, downloaded by ModelStore like any other model.
+/// The default model: NVIDIA Parakeet TDT 0.6B v3 through FluidAudio, downloaded by ModelStore.
+/// If it can't be prepared, yapp falls back to Whisper (Transcriber).
 final class ParakeetTranscriber: FileTranscriber {
     static let modelName = "parakeet-tdt-0.6b-v3"
     var modelName: String { Self.modelName }
