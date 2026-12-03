@@ -2,7 +2,8 @@ import AppKit
 import OSLog
 import UniformTypeIdentifiers
 
-/// One fixed, content-free local event stream. Nothing is uploaded.
+/// One fixed, content-free event stream. Local only, unless the user turns on
+/// Share Diagnostics, which uploads events recorded after that (see DiagnosticsSharing).
 @MainActor
 final class Diagnostics {
     static let shared = Diagnostics()
@@ -38,6 +39,7 @@ final class Diagnostics {
                           event: event, severity: severity, fields: fields)
         if events.count == capacity { events.removeFirst(); droppedEvents += 1 }
         events.append(entry)
+        DiagnosticsSharing.shared.enqueue(entry)
         let logger = loggers[category] ?? Logger(subsystem: "com.zeroslop.yapp", category: category)
         loggers[category] = logger
         let metadata = fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")

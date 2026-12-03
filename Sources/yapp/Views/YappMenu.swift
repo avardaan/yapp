@@ -6,6 +6,7 @@ struct YappMenu: View {
     @ObservedObject var session: DictationSession
     @ObservedObject private var shortcut = FnShortcut.shared
     @ObservedObject private var updater = AppUpdater.shared
+    @ObservedObject private var sharing = DiagnosticsSharing.shared
 
     var body: some View {
         Button("About") { AboutPanel.show() }
@@ -40,11 +41,10 @@ struct YappMenu: View {
                 .disabled(true)
             Menu("Diagnostics") {
                 Button("Copy Last \(Diagnostics.copiedDictations) Dictation Logs") { Diagnostics.shared.copyRecent() }
-                Button("Share Diagnostics…") {
+                Button(sharing.isOn ? "Share Diagnostics… (On)" : "Share Diagnostics…") {
                     openWindow(id: DiagnosticsSharingView.windowID)
                     NSApp.activate(ignoringOtherApps: true)
                 }
-                .disabled(true)
             }
             Button("Show Tutorial") { FirstLaunchGuide.shared.replay() }
         }

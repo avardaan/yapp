@@ -8,7 +8,7 @@ const MAX_FIELDS = 32;
 const MAX_VALUE_CHARS = 100; // longer values are cut to 97 characters plus "..."
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NAME = /^[a-z][a-z0-9_.]{0,63}$/;
+const NAME = /^[A-Za-z][A-Za-z0-9_.]{0,63}$/; // categories are capitalized, e.g. "Dictation"
 const FIELD_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 const VERSION = /^[0-9A-Za-z.\-]{1,24}$/;
 const SEVERITIES = new Set(["normal", "error", "fault"]);

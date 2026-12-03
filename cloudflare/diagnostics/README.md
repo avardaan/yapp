@@ -9,7 +9,7 @@ Request: header `x-yapp-key: <INGEST_KEY>`, JSON body:
 {
   "installation_id": "uuid", "app_version": "0.1.7", "build": "8", "os": "26.1",
   "events": [{ "timestamp": 1764600000000, "elapsed_ms": 12.3, "app_session": "uuid",
-               "dictation": "uuid or null", "category": "dictation", "event": "insertion.result",
+               "dictation": "uuid or null", "category": "Insertion", "event": "insertion.result",
                "severity": "normal", "fields": { "chars": "42" } }]
 }
 ```

@@ -36,7 +36,10 @@ choices or requirements change, not for routine implementation changes.
   non-secure input. Restore the clipboard only if it has not changed meanwhile.
 - **Session safety:** silence, cancellation, and errors insert nothing. Ignore stale
   permission callbacks; recover from lost key releases without leaving capture active.
-- **Diagnostics:** One fixed local event stream, Apple unified logging, and a bounded current-launch JSONL export. No verbosity setting or remote uploads. Track each dictation from accepted press to one terminal outcome; release ends capture. Log timings and controlled metadata only. Disable dependency text/token logging.
+- **Diagnostics:** One fixed event stream, Apple unified logging, and a bounded current-launch JSONL export. No verbosity setting.
+  Remote upload only via opt-in Share Diagnostics (off by default; persists until stopped): batches events recorded
+  after enabling, with an anonymous installation ID, to the `cloudflare/diagnostics` Worker. Stop discards unsent events.
+  The write-only ingest key is injected at release from Keychain, never committed. Dictation itself stays offline. Track each dictation from accepted press to one terminal outcome; release ends capture. Log timings and controlled metadata only. Disable dependency text/token logging.
 - **Privacy:** no persistent transcript history. Clean up temporary audio on normal
   completion, cancellation, failure, and shutdown. Never log speech, typed text,
   clipboard contents, or secrets. Crash cleanup is not guaranteed.

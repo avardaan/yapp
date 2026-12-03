@@ -27,6 +27,11 @@ rm -rf "$ROOT"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Models" "$APP/Contents/Resources/Licenses"
 cp "$BIN/yapp" "$APP/Contents/MacOS/yapp"
 cp Info.plist "$APP/Contents/Info.plist"
+# Diagnostics ingest key: write-only, kept in Keychain and injected here so it is never committed.
+DIAG_KEY=$(security find-generic-password -a "$USER" -s yapp-diagnostics-ingest-key -w 2>/dev/null) || {
+    echo "Missing Keychain item yapp-diagnostics-ingest-key (see cloudflare/diagnostics/README.md)" >&2; exit 1;
+}
+/usr/libexec/PlistBuddy -c "Add :YappDiagnosticsKey string $DIAG_KEY" "$APP/Contents/Info.plist"
 cp Resources/yapp.icns "$APP/Contents/Resources/yapp.icns"
 ditto Models "$APP/Contents/Resources/Models"
 cp Vendor/WhisperKit/LICENSE "$APP/Contents/Resources/Licenses/WhisperKit-LICENSE"
