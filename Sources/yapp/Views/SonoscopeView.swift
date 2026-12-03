@@ -6,6 +6,7 @@ struct SonoscopeView: View {
     static let windowID = "sonoscope"
     @ObservedObject private var session = DictationSession.shared
     @ObservedObject private var scope = AudioScope.shared
+    @State private var showingModels = false
     private let gold = Color(red: 244 / 255, green: 178 / 255, blue: 65 / 255)
 
     var body: some View {
@@ -15,14 +16,14 @@ struct SonoscopeView: View {
                 Text(statusText).foregroundStyle(.secondary)
                 Spacer()
                 if Features.isOn(.sonoscopeModelSelector) {
-                    Picker("Model", selection: Binding(get: { session.dictationModelID },
-                                                       set: { session.setDictationModel($0) })) {
-                        ForEach(selectableModels, id: \.self) { Text($0).tag($0) }
+                    Button { showingModels.toggle() } label: {
+                        HStack(spacing: 4) {
+                            Text(session.dictationModelID)
+                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                        }
                     }
-                    .labelsHidden()
-                    .fixedSize()
-                    .disabled(session.modelActivity != nil || !(session.phase == .ready || session.phase == .failed))
-                    .help(session.liveDictation ? "Applies when Live Dictation is off." : "Speech model used for dictation")
+                    .buttonStyle(.bordered)
+                    .popover(isPresented: $showingModels, arrowEdge: .bottom) { ModelList() }
                 } else {
                     Text(session.currentModel).foregroundStyle(.secondary)
                 }
@@ -91,8 +92,73 @@ struct SonoscopeView: View {
         default: return "Ready"
         }
     }
+}
 
-    private var selectableModels: [String] {
-        ModelStore.catalog.models.map(\.id)
+/// Sonoscope's model menu: every catalog model with whether it's downloaded, about how much
+/// memory it needs, and actions. Choosing a row prepares that model (downloading it if needed) and
+/// makes it the dictation model.
+private struct ModelList: View {
+    @ObservedObject private var session = DictationSession.shared
+    /// Bumped after a delete so rows re-check what's on disk.
+    @State private var refresh = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(ModelStore.catalog.models, id: \.id) { entry in row(entry) }
+            if session.liveDictation {
+                Text("Applies when Live Dictation is off.").font(.callout).foregroundStyle(.secondary)
+                    .padding(.horizontal, 10).padding(.top, 6)
+            }
+        }
+        .padding(8)
+        .frame(width: 400)
+        .id(refresh)
+    }
+
+    private var busy: Bool { session.modelActivity != nil || !(session.phase == .ready || session.phase == .failed) }
+
+    @ViewBuilder private func row(_ entry: ModelStore.Entry) -> some View {
+        let downloaded = ModelStore.shared.location(of: entry.id) != nil
+        let selected = session.dictationModelID == entry.id
+        let active = selected && session.currentModel == entry.id && session.modelActivity == nil
+        let preparing = selected && session.modelActivity != nil
+        HStack(spacing: 10) {
+            Group {
+                if preparing { ProgressView().controlSize(.small) }
+                else if downloaded { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                else { Image(systemName: "arrow.down.circle").foregroundStyle(.secondary) }
+            }
+            .frame(width: 18)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(entry.id).fontWeight(active ? .semibold : .regular)
+                    if active { Text("(active)").foregroundStyle(.secondary) }
+                }
+                Text(detail(entry, downloaded: downloaded, preparing: preparing))
+                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer(minLength: 8)
+            if downloaded && !selected {
+                Button {
+                    Task { await ModelStore.shared.discard(entry.id); refresh += 1 }
+                } label: { Image(systemName: "trash") }
+                .buttonStyle(.borderless)
+                .help("Delete the downloaded model")
+                .disabled(busy)
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(selected ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+        .onTapGesture { if !selected && !busy { session.setDictationModel(entry.id) } }
+        .opacity(busy && !selected ? 0.5 : 1)
+    }
+
+    private func detail(_ entry: ModelStore.Entry, downloaded: Bool, preparing: Bool) -> String {
+        let memory = entry.memoryMB.map { "≈ \($0) MB memory" } ?? "memory unknown"
+        if preparing, let activity = session.modelActivity, let percent = activity.split(separator: " ").last {
+            return "Preparing \(percent) · \(memory)"
+        }
+        return downloaded ? memory : "Download · \(memory)"
     }
 }

@@ -26,6 +26,9 @@ actor ModelStore {
         let engine: String
         /// Engine-specific flavor, e.g. ultra or v3 for Parakeet, 560ms for Nemotron.
         let variant: String?
+        /// Approximate memory the model needs once loaded (its weights, mostly on the Neural
+        /// Engine, which process memory doesn't show), in MB. Also roughly its download size.
+        let memoryMB: Int?
         let sources: [Source]
     }
 
