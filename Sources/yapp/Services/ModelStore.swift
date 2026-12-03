@@ -22,7 +22,7 @@ actor ModelStore {
     struct Entry: Decodable {
         /// The original model's Hugging Face id, e.g. moondream/parakeet-ultra.
         let id: String
-        /// Which runtime loads it: whisperkit, fluidaudio-parakeet, fluidaudio-nemotron-streaming.
+        /// Which runtime loads it: fluidaudio-parakeet, fluidaudio-nemotron-streaming.
         let engine: String
         /// Engine-specific flavor, e.g. ultra or v3 for Parakeet, 560ms for Nemotron.
         let variant: String?
@@ -245,7 +245,7 @@ actor ModelStore {
         throw lastError
     }
 
-    /// 0.1.8 Beta 1 stored models as Models/<name>@<version>/ (Whisper, ~155 MB). Once a model is
+    /// 0.1.8 Beta 1 stored models as Models/<name>@<version>/ (its Whisper model, ~155 MB). Once a model is
     /// installed in the current layout, those folders are unused: remove them.
     private func removeBeta1Folders() {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.root.path)) ?? []

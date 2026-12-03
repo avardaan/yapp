@@ -1,6 +1,12 @@
 import Foundation
 import FluidAudio
 
+/// A model that transcribes a finished recording file.
+protocol FileTranscriber: AnyObject {
+    var modelName: String { get }
+    func transcribe(_ url: URL) async throws -> String
+}
+
 /// Parakeet TDT 0.6B models through FluidAudio (catalog engine "fluidaudio-parakeet"): v3, or
 /// Moondream's post-trained Ultra.
 final class ParakeetTranscriber: FileTranscriber {

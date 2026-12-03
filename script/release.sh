@@ -18,7 +18,8 @@ security find-identity -v -p codesigning | grep -F "\"$IDENTITY\"" >/dev/null ||
     echo "Missing valid signing identity: $IDENTITY" >&2; exit 1;
 }
 # Models are not bundled: the app downloads them from Hugging Face commits pinned in ModelStore.swift.
-# To bundle local models anyway (offline testing), list them: YAPP_BUNDLE_MODELS="whisper-base.en".
+# To bundle local models anyway (offline testing), put them in Models/<org>/<name>/ and list them:
+# YAPP_BUNDLE_MODELS="moondream/parakeet-ultra".
 BUNDLE_MODELS="${YAPP_BUNDLE_MODELS:-}"
 for model in $BUNDLE_MODELS; do [[ -d "Models/$model" ]] || { echo "Missing model folder: Models/$model" >&2; exit 1; }; done
 swift build -c release
@@ -29,16 +30,17 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Licenses"
 cp "$BIN/yapp" "$APP/Contents/MacOS/yapp"
 cp Info.plist "$APP/Contents/Info.plist"
 # Diagnostics ingest key: write-only, kept in Keychain and injected here so it is never committed.
-DIAG_KEY=$(security find-generic-password -a "$USER" -s yapp-diagnostics-ingest-key -w 2>/dev/null) || {
-    echo "Missing Keychain item yapp-diagnostics-ingest-key (see cloudflare/diagnostics/README.md)" >&2; exit 1;
-}
-/usr/libexec/PlistBuddy -c "Add :YappDiagnosticsKey string $DIAG_KEY" "$APP/Contents/Info.plist"
+DIAG_KEY=$(security find-generic-password -a "$USER" -s yapp-diagnostics-ingest-key -w 2>/dev/null || true)
+if [[ -n "$DIAG_KEY" ]]; then
+    /usr/libexec/PlistBuddy -c "Add :YappDiagnosticsKey string $DIAG_KEY" "$APP/Contents/Info.plist"
+elif [[ "$MODE" == --notarize ]]; then
+    echo "Missing Keychain item yapp-diagnostics-ingest-key (see cloudflare/diagnostics/README.md)" >&2; exit 1
+else
+    echo "No diagnostics ingest key: Share Diagnostics is unavailable in this build." >&2
+fi
 cp Resources/yapp.icns "$APP/Contents/Resources/yapp.icns"
 cp Resources/models.json "$APP/Contents/Resources/models.json"
 for model in $BUNDLE_MODELS; do ditto "Models/$model" "$APP/Contents/Resources/Models/$model"; echo "Bundled model: $model"; done
-cp Vendor/WhisperKit/LICENSE "$APP/Contents/Resources/Licenses/WhisperKit-LICENSE"
-cp Vendor/WhisperKit/NOTICES "$APP/Contents/Resources/Licenses/WhisperKit-NOTICES"
-cp Resources/Licenses/Whisper-LICENSE "$APP/Contents/Resources/Licenses/Whisper-LICENSE"
 # FluidAudio ships for the experimental models behind Features.experimentalModels; their models download on request.
 cp .build/checkouts/FluidAudio/LICENSE "$APP/Contents/Resources/Licenses/FluidAudio-LICENSE"
 cp Resources/Licenses/Parakeet-NOTICE "$APP/Contents/Resources/Licenses/Parakeet-NOTICE"

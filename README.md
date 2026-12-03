@@ -24,26 +24,24 @@ Background noise can still cause recognition errors.
 
 ## Build from source
 
-Install Xcode 16.4 or newer (Swift 6), Python 3, and an Apple code-signing
-certificate. Clone this repository, then run:
+Install Xcode 16.4 or newer (Swift 6) and an Apple code-signing certificate. Clone
+this repository, then run:
 
 ```sh
 security find-identity -v -p codesigning
-export YAPP_SIGNING_IDENTITY="YOUR CERTIFICATE NAME OR FINGERPRINT"
-./build.sh
-open build/yapp.app
+export YAPP_RELEASE_IDENTITY="YOUR CERTIFICATE NAME OR FINGERPRINT"
+./script/release.sh --build
+open build/distribution/yapp.app
 ```
 
 Internet is needed to fetch build dependencies, and the app downloads its model on first
-launch. To bundle a model for offline testing, fetch it with `python3 script/download_model.py`
-and build with `YAPP_BUNDLE_MODELS=whisper-base.en`. Run the app bundle rather than `swift run`, so macOS
+launch. To bundle a model for offline testing, copy it to `Models/<org>/<name>/` and build
+with `YAPP_BUNDLE_MODELS=moondream/parakeet-ultra`. Run the app bundle rather than `swift run`, so macOS
 can apply its microphone usage description and permissions identity correctly.
 Keep your own signing identity and app location stable between builds. A change in
 signing identity may require granting permissions again. Private keys stay in Keychain.
 
-`swift test` runs the tests. `./script/build_and_run.sh` builds and launches the app.
-The vendored WhisperKit tokenizer loader has a local-only modification: missing
-local tokenizer files throw an error instead of downloading a fallback.
+`swift test` runs the tests.
 
 Fn setup saves the previous Globe-key action before disabling the emoji action;
 selecting another shortcut restores the saved preference. Live keyboard preference
@@ -93,7 +91,4 @@ is bundled with the app.
 FluidAudio is Apache 2.0 licensed. Parakeet TDT 0.6B v3 is NVIDIA's and Parakeet Ultra is Moondream's post-training of it, both under CC BY 4.0
 (`Resources/Licenses/Parakeet-NOTICE`); Nemotron, used by experimental Live Dictation, is
 under the NVIDIA Open Model License (`Resources/Licenses/Nemotron-NOTICE`).
-WhisperKit is MIT licensed; preserve `Vendor/WhisperKit/LICENSE` and `NOTICES`.
-Whisper model weights and tokenizer originate from OpenAI Whisper (MIT); the
-model conversion is obtained from Argmax’s WhisperKit Core ML repository.
-See `Resources/Licenses/Whisper-LICENSE`. These upstream licenses remain in force.
+These upstream licenses remain in force.

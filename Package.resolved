@@ -1,5 +1,5 @@
 {
-  "originHash" : "0b1c895fc619a0a48f29b5b58529b704cdcb0dd21ac41c96715bad3ed8cfe9a6",
+  "originHash" : "6c7d4a8bce7129548f942bda20b29ed92aa5e4cef56e0241e4bc8f1bcec5a9af",
   "pins" : [
     {
       "identity" : "fluidaudio",
@@ -17,15 +17,6 @@
       "state" : {
         "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
         "version" : "2.10.1"
-      }
-    },
-    {
-      "identity" : "swift-argument-parser",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-argument-parser.git",
-      "state" : {
-        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
-        "version" : "1.8.2"
       }
     }
   ],

@@ -209,7 +209,6 @@ final class DictationSession: ObservableObject {
             switch entry?.engine {
             case "fluidaudio-nemotron-streaming": return .live(try await LiveTranscriber.load(from: folder))
             case "fluidaudio-parakeet": return .standard(try await ParakeetTranscriber.load(id, variant: entry?.variant, from: folder))
-            case "whisperkit": return .standard(try await Transcriber.load(from: folder))
             default: throw ModelStore.StoreError.unknownModel(id)
             }
         } catch {
