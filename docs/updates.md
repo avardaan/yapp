@@ -59,7 +59,7 @@ because Sparkle compares `CFBundleVersion`, not the label.
   `<sparkle:channel>beta</sparkle:channel>`. Publish the GitHub Release as a
   pre-release (`gh release create --prerelease`) and do not run
   `set-download-link.sh`, so yapp.now keeps linking to stable.
-- Users opt in with Advanced → Get Beta Updates. The updater's
+- Users opt in with Advanced → Beta Updates. The updater's
   `allowedChannels` returns `beta` only then; everyone else ignores beta items.
   Once the stable version ships with a higher build number, beta users get it too.
 

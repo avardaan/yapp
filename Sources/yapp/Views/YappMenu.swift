@@ -6,6 +6,7 @@ struct YappMenu: View {
     @ObservedObject var session: DictationSession
     @ObservedObject private var shortcut = FnShortcut.shared
     @ObservedObject private var updater = AppUpdater.shared
+    @ObservedObject private var sharing = DiagnosticsSharing.shared
 
     var body: some View {
         Button("About") { AboutPanel.show() }
@@ -38,12 +39,13 @@ struct YappMenu: View {
         Menu("Advanced") {
             Button("Show Sonoscope") { }
                 .disabled(true)
-            Button("Share Diagnostics…") {
+            // Checked while sharing is on; choosing it always opens the window to start or stop.
+            Toggle("Share Diagnostics", isOn: Binding(get: { sharing.isOn }, set: { _ in
                 openWindow(id: DiagnosticsSharingView.windowID)
                 NSApp.activate(ignoringOtherApps: true)
-            }
+            }))
             Button("Show Tutorial") { FirstLaunchGuide.shared.replay() }
-            Toggle("Get Beta Updates", isOn: $updater.betaUpdates)
+            Toggle("Beta Updates", isOn: $updater.betaUpdates)
         }
         Button("Quit") { NSApp.terminate(nil) }
     }
