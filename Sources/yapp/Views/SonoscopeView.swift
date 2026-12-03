@@ -125,8 +125,8 @@ private struct ModelList: View {
         HStack(spacing: 10) {
             Group {
                 if preparing { ProgressView().controlSize(.small) }
-                else if downloaded { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-                else { Image(systemName: "arrow.down.circle").foregroundStyle(.secondary) }
+                else if !downloaded { Image(systemName: "arrow.down.circle").foregroundStyle(.secondary) }
+                else { Color.clear }   // Downloaded: the delete button says so.
             }
             .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
@@ -155,7 +155,7 @@ private struct ModelList: View {
     }
 
     private func detail(_ entry: ModelStore.Entry, downloaded: Bool, preparing: Bool) -> String {
-        let memory = entry.memoryMB.map { "≈ \($0) MB memory" } ?? "memory unknown"
+        let memory = entry.memoryMB.map { "\($0) MB" } ?? "size unknown"
         if preparing, let activity = session.modelActivity, let percent = activity.split(separator: " ").last {
             return "Preparing \(percent) · \(memory)"
         }
