@@ -2,7 +2,7 @@ import Foundation
 
 /// Opt-in upload of the diagnostics event stream to the yapp-diagnostics Worker.
 /// Off by default. When on, only events recorded after enabling are queued, then sent
-/// in batches. Stopping discards anything not yet sent. Events carry the same
+/// in batches. Stopping sends what is already queued, then stops. Events carry the same
 /// controlled metadata as local diagnostics: never audio, transcripts, or clipboard text.
 @MainActor
 final class DiagnosticsSharing: ObservableObject {
@@ -58,13 +58,23 @@ final class DiagnosticsSharing: ObservableObject {
         startTimer()
     }
 
+    /// Sends everything already queued (one attempt, no retries), then stops. Events
+    /// recorded after this point are not queued.
     func stop() {
         guard isOn else { return }
         defaults.set(false, forKey: Key.on)
         isOn = false
-        queue.removeAll()
         timer?.invalidate()
         timer = nil
+        let pending = queue
+        queue.removeAll()
+        guard let installationID, let ingestKey else { return }
+        let requests = stride(from: 0, to: pending.count, by: Self.batchSize).compactMap {
+            try? Self.request(batch: Array(pending[$0..<min($0 + Self.batchSize, pending.count)]),
+                              installationID: installationID, key: ingestKey)
+        }
+        let send = self.send
+        Task { for request in requests { _ = await send(request) } }
     }
 
     /// Called by `Diagnostics.record` for every event; ignored unless sharing is on.

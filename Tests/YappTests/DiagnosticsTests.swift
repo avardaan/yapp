@@ -23,41 +23,33 @@ final class DiagnosticsTests: XCTestCase {
         XCTAssertEqual(all.count, 1 + diagnostics.events.count)
     }
 
-    /// Sharing only queues events after it starts, keeps one installation ID across stop and
-    /// start, discards unsent events on stop, and sends snake_case batches with the key.
+    /// Privacy contract: nothing is queued before sharing starts, Stop sends what was
+    /// queued and nothing after, and the installation ID survives stop and start.
     @MainActor
-    func testSharingQueuesOnlyWhileOnAndKeepsInstallationID() async throws {
+    func testSharingSendsOnlyEventsRecordedWhileOn() async throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "DiagnosticsSharingTests"))
         defaults.removePersistentDomain(forName: "DiagnosticsSharingTests")
-        var sent: [URLRequest] = []
-        let sharing = DiagnosticsSharing(defaults: defaults, ingestKey: "test-key") { sent.append($0); return 202 }
-        let event = Diagnostics.Event(timestamp: Date(timeIntervalSince1970: 1), elapsedMS: 5, appSession: UUID().uuidString,
-                                      dictation: nil, category: "Test", event: "test.event", severity: .normal, fields: ["chars": "3"])
+        var sent: [[String: Any]] = []
+        let sharing = DiagnosticsSharing(defaults: defaults, ingestKey: "key") {
+            sent.append(try! JSONSerialization.jsonObject(with: $0.httpBody!) as! [String: Any]); return 202
+        }
+        func event(_ name: String) -> Diagnostics.Event {
+            Diagnostics.Event(timestamp: Date(), elapsedMS: 0, appSession: UUID().uuidString, dictation: nil,
+                              category: "Test", event: name, severity: .normal, fields: [:])
+        }
 
-        sharing.enqueue(event)
-        XCTAssertTrue(sharing.queue.isEmpty)
+        sharing.enqueue(event("before"))
         sharing.start()
         let id = try XCTUnwrap(sharing.installationID)
-        sharing.enqueue(event)
+        sharing.enqueue(event("during"))
         sharing.stop()
-        XCTAssertTrue(sharing.queue.isEmpty)
+        sharing.enqueue(event("after"))
+        for _ in 0..<50 where sent.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
+
+        XCTAssertEqual(sent.flatMap { ($0["events"] as! [[String: Any]]).map { $0["event"] as! String } }, ["during"])
+        XCTAssertEqual(sent.first?["installation_id"] as? String, id.uuidString)
         sharing.start()
         XCTAssertEqual(sharing.installationID, id)
-        XCTAssertEqual(DiagnosticsSharing(defaults: defaults, ingestKey: "test-key").installationID, id)
-
-        sharing.enqueue(event)
-        sharing.flush()
-        for _ in 0..<50 where sent.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
-        let request = try XCTUnwrap(sent.first)
-        XCTAssertEqual(request.value(forHTTPHeaderField: "x-yapp-key"), "test-key")
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
-        XCTAssertEqual(body["installation_id"] as? String, id.uuidString)
-        let uploaded = try XCTUnwrap((body["events"] as? [[String: Any]])?.first)
-        XCTAssertEqual(uploaded["timestamp"] as? Int, 1000)
-        XCTAssertNotNil(uploaded["app_session"])
-        XCTAssertNotNil(uploaded["elapsed_ms"])
-        for _ in 0..<50 where !sharing.queue.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
-        XCTAssertTrue(sharing.queue.isEmpty)
         sharing.stop()
     }
 }

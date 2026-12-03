@@ -38,7 +38,7 @@ choices or requirements change, not for routine implementation changes.
   permission callbacks; recover from lost key releases without leaving capture active.
 - **Diagnostics:** One fixed event stream, Apple unified logging, and a bounded current-launch JSONL export. No verbosity setting.
   Remote upload only via opt-in Share Diagnostics (off by default; persists until stopped): batches events recorded
-  after enabling, with an anonymous installation ID, to the `cloudflare/diagnostics` Worker. Stop discards unsent events.
+  after enabling, with an anonymous installation ID, to the `cloudflare/diagnostics` Worker. Stop sends queued events, then stops.
   The write-only ingest key is injected at release from Keychain, never committed. Dictation itself stays offline. Track each dictation from accepted press to one terminal outcome; release ends capture. Log timings and controlled metadata only. Disable dependency text/token logging.
 - **Privacy:** no persistent transcript history. Clean up temporary audio on normal
   completion, cancellation, failure, and shutdown. Never log speech, typed text,
