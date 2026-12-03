@@ -102,7 +102,7 @@ final class DictationSession: ObservableObject {
     }
 
     /// Loads the default model, downloading it first if needed. `showProgress` shows the
-    /// "Preparing dictation… N%" pill even when no download is needed (onboarding).
+    /// "Preparing Dictation… N%" pill even when no download is needed (onboarding).
     func prepare(showProgress: Bool = false) async {
         guard !initialized else { return }
         initialized = true
@@ -114,7 +114,7 @@ final class DictationSession: ObservableObject {
             let smokeLive = Features.isOn(.liveCaptions) && CommandLine.arguments.contains("--smoke-live")
             if smokeLive { liveCaptions = true }
             else if liveCaptions && ModelStore.shared.location(of: ModelStore.catalog.defaults.liveCaptions) == nil { setLiveCaptionsPreference(false) }
-            engine = try await loadEngine(live: liveCaptions, title: "Preparing dictation", alwaysShowProgress: showProgress)
+            engine = try await loadEngine(live: liveCaptions, title: "Preparing Dictation", alwaysShowProgress: showProgress)
             recordModelReady(since: loadStarted)
             modelBecameReady()
             if let index = CommandLine.arguments.firstIndex(of: "--smoke-audio"), CommandLine.arguments.count > index + 1 {
@@ -163,10 +163,10 @@ final class DictationSession: ObservableObject {
         Diagnostics.shared.record("model.switching", category: "Model", fields: ["model": id])
         engine = nil
         phase = .loading
-        status = "Preparing dictation…"
+        status = "Preparing Dictation…"
         Task {
             do {
-                engine = try await loadEngine(live: false, title: "Preparing dictation", alwaysShowProgress: true)
+                engine = try await loadEngine(live: false, title: "Preparing Dictation", alwaysShowProgress: true)
                 recordModelReady(since: started)
                 modelBecameReady()
             } catch {
@@ -271,7 +271,7 @@ final class DictationSession: ObservableObject {
     func setLiveCaptions(_ on: Bool) {
         guard Features.isOn(.liveCaptions), on != liveCaptions, phase == .ready || phase == .failed, modelActivity == nil else { return }
         let started = ProcessInfo.processInfo.systemUptime
-        let title = on ? "Preparing Live Captions" : "Preparing dictation"
+        let title = on ? "Preparing Live Captions" : "Preparing Dictation"
         Diagnostics.shared.record("model.switching", category: "Model", fields: ["live": String(on)])
         engine = nil
         phase = .loading
@@ -284,7 +284,7 @@ final class DictationSession: ObservableObject {
             } catch {
                 Diagnostics.shared.record("model.switch_failed", category: "Model", severity: .error, fields: ["live": String(on), "error_code": String((error as NSError).code)])
                 setLiveCaptionsPreference(false)
-                engine = try? await loadEngine(live: false, title: "Preparing dictation", alwaysShowProgress: false)
+                engine = try? await loadEngine(live: false, title: "Preparing Dictation", alwaysShowProgress: false)
                 if engine != nil { recordModelReady(since: started) }
             }
             if !liveCaptions && on { show(notice: "Couldn't turn on Live Captions") }

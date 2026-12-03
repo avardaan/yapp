@@ -106,7 +106,7 @@ final class ActivityIndicator: ObservableObject {
         return 12 + 14 + 7 + label + percent + 12
     }
 
-    /// "Preparing dictation… 42%" → ("Preparing dictation…", "42%"); other messages have no percent.
+    /// "Preparing Dictation… 42%" → ("Preparing Dictation…", "42%"); other messages have no percent.
     static func messageParts(_ message: String) -> (label: String, percent: String?) {
         guard let range = message.range(of: #" \d+%$"#, options: .regularExpression) else { return (message, nil) }
         return (String(message[..<range.lowerBound]), String(message[range].dropFirst()))

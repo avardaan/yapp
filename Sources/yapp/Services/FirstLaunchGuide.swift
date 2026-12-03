@@ -84,7 +84,7 @@ final class FirstLaunchGuide {
         practice.begin(prepared: phase == .ready)
         ActivityIndicator.shared.refreshForTutorial()
         // First launch: prepare the model now, behind the dimmed screen, with the pill showing
-        // "Preparing dictation… N%". The practice starts once it is ready. No-op if already prepared.
+        // "Preparing Dictation… N%". The practice starts once it is ready. No-op if already prepared.
         Task { await DictationSession.shared.prepare(showProgress: true) }
         for screen in NSScreen.screens {
             let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
