@@ -49,8 +49,8 @@ final class TextInsertion {
             Self.log(outcome, dictation: dictation, fields: (target?.fields ?? [:]).merging(["chars": String(text.count)]) { $1 }.merging(extra) { $1 })
         }
         guard !text.isEmpty else { log("empty_text"); return "No speech detected" }
-        guard allowed else { log("accessibility_missing"); return "Enable Accessibility to insert; transcript available in Copy Last Transcript." }
-        guard let target, stillFocused(target) else { log(target == nil ? "no_safe_target" : "focus_changed"); return "Input focus changed; use Copy Last Transcript." }
+        guard allowed else { log("accessibility_missing"); return "Accessibility is off" }
+        guard let target, stillFocused(target) else { log(target == nil ? "no_safe_target" : "focus_changed"); return "Input focus changed" }
         // AXSelectedText writes can report success without producing editor
         // input events (notably in web/Electron editors). Use the normal Paste
         // command so the target app handles text through its regular input path.
@@ -65,7 +65,7 @@ final class TextInsertion {
               let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
               let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) else {
             log("focus_or_event_unavailable")
-            return "Could not insert; use Copy Last Transcript."
+            return "Could not insert"
         }
         clipboard.clearContents()
         clipboard.setString(text, forType: .string)
@@ -74,7 +74,7 @@ final class TextInsertion {
         up.flags = .maskCommand
         guard stillFocused(target) else {
             log("focus_changed", ["clipboard": restoreClipboard(saved, ifUnchanged: revision)])
-            return "Input focus changed; use Copy Last Transcript."
+            return "Input focus changed"
         }
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)

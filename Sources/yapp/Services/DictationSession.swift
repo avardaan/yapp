@@ -19,6 +19,9 @@ final class DictationSession: ObservableObject {
     @Published var transcript = ""
     @Published var inputLevel: Double = 0
     @Published private(set) var waitingForModel = false
+    /// Brief failure message for the activity pill. The transcript itself is never kept.
+    @Published private(set) var notice: String?
+    private var noticeTask: Task<Void, Never>?
     private var meterTimer: Timer?
     private var engine: WhisperKit?
     private var recorder: AVAudioRecorder?
@@ -170,6 +173,7 @@ final class DictationSession: ObservableObject {
                     self.inputLevel = min(1, max(0, (Double(recorder.averagePower(forChannel: 0)) + 55) / 50))
                 }
             }
+            clearNotice()
             phase = .recording
             status = "Recording · Release shortcut to finish"
         } catch {
@@ -232,11 +236,13 @@ final class DictationSession: ObservableObject {
             trace("insertion.started")
             let insertionStatus = await TextInsertion.insert(transcript, into: insertionTarget, dictation: activeDictation)
             finish(insertionStatus == nil ? "paste_sent" : "insertion_skipped")
+            if insertionStatus != nil { show(notice: "Couldn't insert") }
             phase = .ready
             status = insertionStatus ?? "Ready · English · On-device"
         } catch {
             finish("processing_failed", severity: .error, error: error)
             phase = .ready; status = error.localizedDescription
+            show(notice: "Couldn't transcribe")
         }
     }
 
@@ -282,6 +288,21 @@ final class DictationSession: ObservableObject {
             engine = nil
             Diagnostics.shared.record("model.reference_released", category: "Model")
         }
+    }
+
+    private func show(notice text: String) {
+        noticeTask?.cancel()
+        notice = text
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
+    }
+
+    private func clearNotice() {
+        noticeTask?.cancel()
+        notice = nil
     }
 
     private func trace(_ event: String, fields: [String: String] = [:]) {

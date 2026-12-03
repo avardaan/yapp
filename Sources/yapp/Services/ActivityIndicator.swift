@@ -11,19 +11,22 @@ final class ActivityIndicator: ObservableObject {
     private var sound: NSSound?
 
     enum Presentation: Equatable {
-        case hidden, preparing, recording, transcribing
-        static func resolve(phase: DictationSession.Phase, waiting: Bool) -> Self {
+        case hidden, preparing, recording, transcribing, notice
+        static func resolve(phase: DictationSession.Phase, waiting: Bool, notice: Bool = false) -> Self {
             if phase == .recording { return .recording }
             if phase == .transcribing { return .transcribing }
             if waiting { return .preparing }
+            if notice { return .notice }
             return .hidden
         }
     }
 
     func start(session: DictationSession) {
         guard !CommandLine.arguments.contains("--smoke-audio") else { return }
-        observation = session.$phase.combineLatest(session.$waitingForModel)
-            .map { Presentation.resolve(phase: $0, waiting: $1) }
+        observation = session.$phase.combineLatest(session.$waitingForModel, session.$notice)
+            // @Published emits before the value is stored; read the session after it settles.
+            .receive(on: RunLoop.main)
+            .map { Presentation.resolve(phase: $0, waiting: $1, notice: $2 != nil) }
             .removeDuplicates()
             .sink { [weak self, weak session] presentation in
                 guard let self, let session else { return }
@@ -33,7 +36,7 @@ final class ActivityIndicator: ObservableObject {
 
     func refreshForTutorial() {
         let session = DictationSession.shared
-        update(presentation: .resolve(phase: session.phase, waiting: session.waitingForModel), session: session)
+        update(presentation: .resolve(phase: session.phase, waiting: session.waitingForModel, notice: session.notice != nil), session: session)
     }
 
     private func update(presentation: Presentation, session: DictationSession) {
@@ -58,9 +61,13 @@ final class ActivityIndicator: ObservableObject {
             panel.contentView = NSHostingView(rootView: ActivityIndicatorView(session: session).padding(4))
             self.panel = panel
         }
+        // The pill widens for a notice; keep it centered on the same point.
+        let size = Self.size(notice: presentation == .notice ? session.notice : nil)
         if panel?.isVisible != true, let screen = FirstLaunchGuide.shared.tutorialScreen ?? NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main {
             let visible = screen.visibleFrame
-            panel?.setFrameOrigin(NSPoint(x: visible.midX - 52, y: visible.minY + 14))
+            panel?.setFrame(NSRect(x: visible.midX - size.width / 2, y: visible.minY + 14, width: size.width, height: size.height), display: false)
+        } else if let frame = panel?.frame, frame.size != size {
+            panel?.setFrame(NSRect(x: frame.midX - size.width / 2, y: frame.minY, width: size.width, height: size.height), display: true)
         }
         panel?.level = FirstLaunchGuide.shared.practiceID != nil
             ? NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2) : .floating
@@ -71,6 +78,13 @@ final class ActivityIndicator: ObservableObject {
         sound = NSSound(named: NSSound.Name(presentation == .recording ? "Tink" : "Pop"))
         sound?.volume = 0.18
         sound?.play()
+    }
+
+    /// Fixed pill (96 + 4 pt margin each side), or icon, gap, and text with 14 pt insets.
+    static func size(notice: String?) -> NSSize {
+        guard let notice else { return NSSize(width: 104, height: 40) }
+        let text = (notice as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium)])
+        return NSSize(width: ceil(4 + 14 + 15 + 8 + text.width + 14 + 4), height: 40)
     }
 
     func shutdown() {

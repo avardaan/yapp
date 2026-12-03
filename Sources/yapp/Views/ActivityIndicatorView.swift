@@ -28,6 +28,21 @@ struct ActivityIndicatorView: View {
             let processing = session.phase == .transcribing
             let preparing = session.waitingForModel && session.phase != .recording && !processing
             let opening = reduceMotion || preparing ? 25 : 12 + (sin(tick * 9) + 1) * 12
+            if let notice = session.notice, session.phase != .recording, !processing, !preparing {
+                HStack(spacing: 8) {
+                    PacmanMark(opening: 25).fill(gold).frame(width: 15, height: 15)
+                    Text(notice)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .fixedSize()
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 32)
+                .background(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255).opacity(0.99), in: Capsule())
+                .overlay(Capsule().strokeBorder(.white.opacity(0.03), lineWidth: 0.5))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("yapp: \(notice)")
+            } else {
             HStack(spacing: 10) {
                 PacmanMark(opening: opening)
                     .fill(gold).frame(width: 15, height: 15)
@@ -53,6 +68,7 @@ struct ActivityIndicatorView: View {
             .accessibilityElement(children: .ignore)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: preparing)
             .accessibilityLabel(preparing ? "yapp preparing dictation" : processing ? "yapp transcribing" : "yapp recording")
+            }
         }
     }
 }
