@@ -96,13 +96,21 @@ final class ActivityIndicator: ObservableObject {
         return session.notice ?? session.modelActivity
     }
 
+    /// Width of a message pill (without the 4 pt margins). A percentage is measured as "100%" in
+    /// tabular digits, so the pill keeps one width and position while the number counts up.
+    static func messageWidth(_ message: String) -> CGFloat {
+        let steady = message.replacingOccurrences(of: #"\d+%"#, with: "100%", options: .regularExpression)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        return ceil(14 + 15 + 8 + (steady as NSString).size(withAttributes: [.font: font]).width + 1 + 14)
+    }
+
     /// Must match ActivityIndicatorView's layout, plus the 4 pt margin on each side.
     static func size(for session: DictationSession) -> NSSize {
         func width(_ text: String) -> CGFloat {
             (text as NSString).size(withAttributes: [.font: ActivityIndicatorView.textFont]).width
         }
         if let message = message(for: session) {
-            return NSSize(width: ceil(4 + 14 + 15 + 8 + width(message) + 14 + 4), height: 40)
+            return NSSize(width: ceil(4 + messageWidth(message) + 4), height: 40)
         }
         let preview = session.phase == .recording ? session.livePreview : ""
         guard !preview.isEmpty else { return NSSize(width: 104, height: 40) }
