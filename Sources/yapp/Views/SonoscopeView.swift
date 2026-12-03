@@ -58,8 +58,8 @@ struct SonoscopeView: View {
         }
     }
 
-    /// Plain text, editable when clicked into (scratch space for comparing results); a live
-    /// preview while recording with Live Dictation. Clear empties it.
+    /// Plain, selectable text (not a box): the last transcript, or Live Dictation's preview while
+    /// recording. Clear empties it.
     private var transcriptArea: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -69,19 +69,12 @@ struct SonoscopeView: View {
                     .buttonStyle(.borderless)
                     .disabled(session.scopeTranscript.isEmpty)
             }
-            if session.phase == .recording && !session.livePreview.isEmpty {
-                ScrollView { Text(session.livePreview).frame(maxWidth: .infinity, alignment: .topLeading) }
-            } else {
-                TextEditor(text: $session.scopeTranscript)
-                    .font(.body)
-                    .scrollContentBackground(.hidden)
-                    .background(.clear)
-                    .overlay(alignment: .topLeading) {
-                        if session.scopeTranscript.isEmpty {
-                            Text("Hold the shortcut and speak.").foregroundStyle(.tertiary)
-                                .padding(.leading, 5).allowsHitTesting(false)
-                        }
-                    }
+            let text = session.phase == .recording && !session.livePreview.isEmpty ? session.livePreview : session.scopeTranscript
+            ScrollView {
+                Text(text.isEmpty ? "Hold the shortcut and speak." : text)
+                    .foregroundStyle(text.isEmpty ? .tertiary : .primary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
     }
