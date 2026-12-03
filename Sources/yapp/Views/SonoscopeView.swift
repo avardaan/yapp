@@ -18,7 +18,7 @@ struct SonoscopeView: View {
                 if Features.isOn(.sonoscopeModelSelector) {
                     Button { showingModels.toggle() } label: {
                         HStack(spacing: 4) {
-                            Text(session.dictationModelID)
+                            Text(session.dictationModelID).lineLimit(1).fixedSize()
                             Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                         }
                     }
@@ -113,7 +113,9 @@ private struct ModelList: View {
             }
         }
         .padding(8)
-        .frame(width: 420)
+        // As wide as the longest model id needs, never narrower than 420.
+        .frame(minWidth: 420)
+        .fixedSize()
         .id(refresh)
     }
 
@@ -132,7 +134,7 @@ private struct ModelList: View {
         let percent = downloading[entry.id] ?? (preparing ? session.modelActivity?.split(separator: " ").last.map(String.init) : nil).flatMap { Int($0.dropLast()) }
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.id)
+                Text(entry.id).lineLimit(1).fixedSize()
                 Text(percent.map { "Preparing \($0)% · \(size(entry))" } ?? size(entry))
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }
