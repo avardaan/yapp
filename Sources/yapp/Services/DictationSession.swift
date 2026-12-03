@@ -178,7 +178,11 @@ final class DictationSession: ObservableObject {
         let downloading = ModelStore.shared.location(of: id) == nil
         guard downloading || alwaysShowProgress else { return try await load(id) { _ in } }
         var percent = 0
+        var finished = false
+        // Progress callbacks and the easing timer can arrive after loading ends; ignore them then,
+        // or the pill would be left showing "Preparing… 99%".
         func report(_ value: Int) {
+            guard !finished else { return }
             percent = max(percent, min(99, value))
             modelActivity = "\(title)… \(percent)%"
         }
@@ -189,7 +193,7 @@ final class DictationSession: ObservableObject {
                 if !downloading || percent >= 90 { report(percent + max(1, (99 - percent) / 12)) }
             }
         }
-        defer { easing.cancel(); modelActivity = nil }
+        defer { finished = true; easing.cancel(); modelActivity = nil }
         return try await load(id) { fraction in
             Task { @MainActor in if downloading { report(Int(fraction * 90)) } }
         }
