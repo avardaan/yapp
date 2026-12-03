@@ -18,7 +18,8 @@ cp Info.plist "$APP/Contents/Info.plist"
 cp Resources/yapp.icns "$APP/Contents/Resources/yapp.icns"
 mkdir -p "$APP/Contents/Resources/Licenses"
 cp LICENSE "$APP/Contents/Resources/Licenses/yapp-GPL-3.0.txt"
-for model in whisper-base.en ${YAPP_EXTRA_MODELS:-}; do ditto "Models/$model" "$APP/Contents/Resources/Models/$model"; done
+cp Resources/models.json Resources/models.json.sig "$APP/Contents/Resources/"
+for model in ${YAPP_BUNDLE_MODELS:-}; do ditto "Models/$model" "$APP/Contents/Resources/Models/$model"; done
 find .build -path '*release/*.bundle' -maxdepth 5 -type d -exec cp -R {} "$APP/Contents/Resources/" \;
 ./script/embed-sparkle.sh "$APP" "$IDENTITY" none
 codesign --force --sign "$IDENTITY" --timestamp=none "$APP"

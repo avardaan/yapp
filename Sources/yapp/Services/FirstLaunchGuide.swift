@@ -373,7 +373,10 @@ private struct TutorialInstruction: View {
             if stage == .preparing {
                 HStack(spacing: 12) {
                     TutorialPreparationSpinner()
-                    Text("Preparing").font(.system(size: 20, weight: .medium))
+                    // "Preparing 42%" while the model downloads and loads; "Preparing" otherwise.
+                    Text(session.preparingPercent.map { "Preparing \($0)%" } ?? "Preparing")
+                        .font(.system(size: 20, weight: .medium))
+                        .monospacedDigit()
                 }
             } else if stage == .processing {
                 Text("Transcribing…").font(.system(size: 20, weight: .medium))
@@ -405,13 +408,10 @@ private struct TutorialPreparationSpinner: View {
     private let gold = Color(red: 244 / 255, green: 178 / 255, blue: 65 / 255)
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
-            ZStack {
-                Circle().stroke(gold.opacity(0.2), lineWidth: 2)
-                Circle().trim(from: 0.08, to: 0.75)
-                    .stroke(gold, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .rotationEffect(.degrees(reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2) * 180))
-            }
-            .frame(width: 20, height: 20)
+            // The spinning yappman, as in the activity pill while a model is prepared.
+            PacmanMark(opening: 25).fill(gold)
+                .frame(width: 20, height: 20)
+                .rotationEffect(.degrees(reduceMotion ? 0 : (timeline.date.timeIntervalSinceReferenceDate * 240).truncatingRemainder(dividingBy: 360)))
         }
         .accessibilityHidden(true)
     }
