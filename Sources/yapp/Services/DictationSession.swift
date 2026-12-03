@@ -1,6 +1,5 @@
 import AppKit
 import AVFoundation
-import WhisperKit
 import OSLog
 
 @MainActor
@@ -23,7 +22,7 @@ final class DictationSession: ObservableObject {
     @Published private(set) var notice: String?
     private var noticeTask: Task<Void, Never>?
     private var meterTimer: Timer?
-    private var engine: WhisperKit?
+    private var engine: Transcriber?
     private var recorder: AVAudioRecorder?
     private var audioURL: URL?
     private var initialized = false
@@ -88,25 +87,11 @@ final class DictationSession: ObservableObject {
         let loadStarted = ProcessInfo.processInfo.systemUptime
         Diagnostics.shared.record("model.loading", category: "Model")
         do {
-            let model = Bundle.main.resourceURL!.appendingPathComponent("Models")
-            for name in ["AudioEncoder.mlmodelc", "MelSpectrogram.mlmodelc", "TextDecoder.mlmodelc", "tokenizer.json", "tokenizer_config.json"] {
-                guard FileManager.default.fileExists(atPath: model.appendingPathComponent(name).path) else {
-                    throw NSError(domain: "yapp", code: 1, userInfo: [NSLocalizedDescriptionKey: "Missing bundled model asset: \(name). Run the build script again."])
-                }
-            }
-            engine = try await WhisperKit(WhisperKitConfig(modelFolder: model.path, tokenizerFolder: model, verbose: false, download: false))
-            Diagnostics.shared.record("model.ready", category: "Model", fields: ["duration_ms": String(Diagnostics.milliseconds(since: loadStarted))])
-            if let timings = engine?.currentTimings {
-                Diagnostics.shared.record("model.stages", category: "Model", fields: [
-                    "encoder_ms": String((timings.encoderLoadTime * 1000).rounded()),
-                    "decoder_ms": String((timings.decoderLoadTime * 1000).rounded()),
-                    "tokenizer_ms": String((timings.tokenizerLoadTime * 1000).rounded())
-                ])
-            }
+            engine = try await Transcriber.load()
+            Diagnostics.shared.record("model.ready", category: "Model", fields: ["duration_ms": String(Diagnostics.milliseconds(since: loadStarted)), "model": Transcriber.modelName])
             modelBecameReady()
             if let index = CommandLine.arguments.firstIndex(of: "--smoke-audio"), CommandLine.arguments.count > index + 1 {
-                let results = try await engine!.transcribe(audioPath: CommandLine.arguments[index + 1], decodeOptions: DecodingOptions(language: "en", skipSpecialTokens: true, withoutTimestamps: true))
-                let text = results.map(\.text).joined(separator: " ")
+                let text = try await engine!.transcribe(URL(fileURLWithPath: CommandLine.arguments[index + 1]))
                 try text.write(toFile: "/tmp/yapp-smoke-result.txt", atomically: true, encoding: .utf8)
                 NSApp.terminate(nil)
             }
@@ -205,16 +190,13 @@ final class DictationSession: ObservableObject {
                 status = "No speech detected"
                 return
             }
-            let options = DecodingOptions(language: "en", skipSpecialTokens: true, withoutTimestamps: true)
             trace("transcription.started")
             let transcriptionStarted = ProcessInfo.processInfo.systemUptime
-            let results = try await engine.transcribe(audioPath: url.path, decodeOptions: options)
-            let raw = results.map(\.text).joined(separator: " ")
+            let raw = try await engine.transcribe(url)
             transcript = DictationText.clean(raw)
             // Shape only, never words: lengths and whether the model repeated itself.
             trace("transcription.completed", fields: [
                 "duration_ms": String(Diagnostics.milliseconds(since: transcriptionStarted)),
-                "segments": String(results.flatMap(\.segments).count),
                 "raw_chars": String(raw.count), "chars": String(transcript.count),
                 "words": String(transcript.split(whereSeparator: \.isWhitespace).count),
                 "repeated": String(DictationText.repeatsItself(transcript))
