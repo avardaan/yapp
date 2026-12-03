@@ -217,6 +217,7 @@ actor ModelStore {
         let folder = Self.folder(id)
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.moveItem(at: dir, to: folder)
+        removeBeta1Folders()
         return Location(url: folder, version: version, source: "downloaded")
     }
 
@@ -242,6 +243,13 @@ actor ModelStore {
             }
         }
         throw lastError
+    }
+
+    /// 0.1.8 Beta 1 stored models as Models/<name>@<version>/ (Whisper, ~155 MB). Once a model is
+    /// installed in the current layout, those folders are unused: remove them.
+    private func removeBeta1Folders() {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.root.path)) ?? []
+        for name in names where name.contains("@") { try? FileManager.default.removeItem(at: Self.root.appendingPathComponent(name)) }
     }
 
     /// Deletes a downloaded model and any unfinished download of it.
