@@ -41,7 +41,8 @@ can apply its microphone usage description and permissions identity correctly.
 Keep your own signing identity and app location stable between builds. A change in
 signing identity may require granting permissions again. Private keys stay in Keychain.
 
-`swift test` runs the tests.
+`swift test` runs the tests. For quick iteration, `./script/release.sh --dev` makes an incremental
+debug build (no DMG, no timestamps), installs it to /Applications, and relaunches it in seconds.
 
 Fn setup saves the previous Globe-key action before disabling the emoji action;
 selecting another shortcut restores the saved preference. Live keyboard preference

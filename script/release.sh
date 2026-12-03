@@ -2,10 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE="${1:---build}"
-[[ "$MODE" == --build || "$MODE" == --notarize ]] || { echo "Usage: $0 [--build|--notarize]" >&2; exit 2; }
+# --dev:      fast local iteration: incremental debug build, signed without timestamps, no DMG;
+#             installs to /Applications and relaunches. Same identity, so permissions carry over.
+# --build:    the full signed release build and DMG (not notarized).
+# --notarize: --build plus notarization, stapling, and the update archive and appcast.
+[[ "$MODE" == --dev || "$MODE" == --build || "$MODE" == --notarize ]] || { echo "Usage: $0 [--dev|--build|--notarize]" >&2; exit 2; }
+CONFIG=release; [[ "$MODE" != --dev ]] || CONFIG=debug
 IDENTITY="${YAPP_RELEASE_IDENTITY:?Set YAPP_RELEASE_IDENTITY to your Developer ID Application certificate}"
 PROFILE="${YAPP_NOTARY_PROFILE:-yapp-notary}"
-ROOT="$PWD/build/distribution"
+ROOT="$PWD/build/distribution"; [[ "$MODE" != --dev ]] || ROOT="$PWD/build/dev"
 APP="$ROOT/yapp.app"
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
 ARCH=$(uname -m)
@@ -22,8 +27,8 @@ security find-identity -v -p codesigning | grep -F "\"$IDENTITY\"" >/dev/null ||
 # YAPP_BUNDLE_MODELS="moondream/parakeet-ultra".
 BUNDLE_MODELS="${YAPP_BUNDLE_MODELS:-}"
 for model in $BUNDLE_MODELS; do [[ -d "Models/$model" ]] || { echo "Missing model folder: Models/$model" >&2; exit 1; }; done
-swift build -c release
-BIN=$(swift build -c release --show-bin-path)
+swift build -c "$CONFIG"
+BIN=$(swift build -c "$CONFIG" --show-bin-path)
 # Rebuild only the disposable distribution directory, never the local development app.
 rm -rf "$ROOT"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Licenses"
@@ -53,10 +58,23 @@ done < <(find "$BIN" -maxdepth 1 -type d -name '*.bundle' -print0)
 if find "$APP/Contents/Resources" -type f -exec file {} + | grep -q 'Mach-O'; then
     echo "Nested executable code needs explicit inside-out signing." >&2; exit 1
 fi
-./script/embed-sparkle.sh "$APP" "$IDENTITY" secure
-codesign --force --sign "$IDENTITY" --options runtime --timestamp \
+STAMP=secure; TIMESTAMP=--timestamp
+[[ "$MODE" != --dev ]] || { STAMP=none; TIMESTAMP=--timestamp=none; }
+./script/embed-sparkle.sh "$APP" "$IDENTITY" "$STAMP"
+codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" \
     --entitlements Resources/Release.entitlements "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
+if [[ "$MODE" == --dev ]]; then
+    osascript -e 'quit app id "com.zeroslop.yapp"' 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x yapp >/dev/null || break; sleep 0.3; done
+    pkill -x yapp 2>/dev/null || true
+    rm -rf /Applications/yapp.app
+    ditto "$APP" /Applications/yapp.app
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" 2>/dev/null || true
+    [[ "${YAPP_NO_OPEN:-}" == 1 ]] || open /Applications/yapp.app
+    echo "Installed dev build: /Applications/yapp.app"
+    exit 0
+fi
 if [[ "$MODE" == --notarize ]]; then
     ditto -c -k --keepParent "$APP" "$ROOT/yapp.zip"
     xcrun notarytool submit "$ROOT/yapp.zip" --keychain-profile "$PROFILE" --wait --output-format plist > "$ROOT/app-notarization.plist"
