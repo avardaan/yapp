@@ -38,11 +38,9 @@ struct YappMenu: View {
         Menu("Advanced") {
             Button("Show Sonoscope") { }
                 .disabled(true)
-            Menu("Diagnostics") {
-                Button("Share Diagnostics…") {
-                    openWindow(id: DiagnosticsSharingView.windowID)
-                    NSApp.activate(ignoringOtherApps: true)
-                }
+            Button("Share Diagnostics…") {
+                openWindow(id: DiagnosticsSharingView.windowID)
+                NSApp.activate(ignoringOtherApps: true)
             }
             Button("Show Tutorial") { FirstLaunchGuide.shared.replay() }
             Toggle("Get Beta Updates", isOn: $updater.betaUpdates)
