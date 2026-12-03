@@ -47,6 +47,28 @@ resolution. To generate the key on a new publisher machine, use
 `generate_keys --account zeroslop.yapp`; back up the Keychain securely outside Git.
 For an existing app, restore the existing key rather than generating a new one.
 
+## Beta channel
+
+Versions follow semver pre-release labels: `0.2.0-alpha.1`, `0.2.0-beta.1`,
+`0.2.0-rc.1`, then `0.2.0`. The build number must still increase every time,
+because Sparkle compares `CFBundleVersion`, not the label.
+
+- Alpha builds are local (`release.sh --build`) and handed out directly. They are
+  never put in the appcast.
+- Beta/RC builds: `generate-appcast.sh` tags any version containing `-` with
+  `<sparkle:channel>beta</sparkle:channel>`. Publish the GitHub Release as a
+  pre-release (`gh release create --prerelease`) and do not run
+  `set-download-link.sh`, so yapp.now keeps linking to stable.
+- Users opt in with Advanced → Get Beta Updates. The updater's
+  `allowedChannels` returns `beta` only then; everyone else ignores beta items.
+  Once the stable version ships with a higher build number, beta users get it too.
+
+## Staging a stable release
+
+Build, notarize, and upload to a draft GitHub Release (`--draft`), which is not
+public. Commit the appcast and download link on a branch. On launch day, publish
+the draft, merge and push the branch; Pages serves the new appcast and link.
+
 ## Verified installation
 
 On the development Mac, an updater-enabled test bundle signed with the same

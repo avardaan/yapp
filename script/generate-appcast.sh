@@ -18,7 +18,11 @@ if [[ -f "docs/releases/$VERSION.md" ]]; then
         cp "docs/releases/$VERSION.md" "${archive%.zip}.md"
     done
 fi
-"$TOOLS/generate_appcast" --account "$ACCOUNT" --maximum-deltas 0 \
+# Pre-release versions (e.g. 0.2.0-beta.1) go to the beta channel; only users who
+# turned on Get Beta Updates see them. Stable versions have no channel.
+CHANNEL=()
+[[ "$VERSION" == *-* ]] && CHANNEL=(--channel beta)
+"$TOOLS/generate_appcast" --account "$ACCOUNT" --maximum-deltas 0 "${CHANNEL[@]+"${CHANNEL[@]}"}" \
     --embed-release-notes --link https://yapp.now/ \
     --download-url-prefix "https://github.com/avardaan/yapp/releases/download/v$VERSION/" \
     "$ARCHIVES"

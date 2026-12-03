@@ -46,6 +46,7 @@ struct YappMenu: View {
                 }
             }
             Button("Show Tutorial") { FirstLaunchGuide.shared.replay() }
+            Toggle("Get Beta Updates", isOn: $updater.betaUpdates)
         }
         Button("Quit") { NSApp.terminate(nil) }
     }

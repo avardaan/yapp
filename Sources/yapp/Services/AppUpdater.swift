@@ -7,6 +7,10 @@ import Sparkle
 final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
     static let shared = AppUpdater()
     @Published private(set) var canCheckForUpdates = true
+    /// Opt in to the appcast's beta channel. Stable users never see beta items.
+    @Published var betaUpdates = UserDefaults.standard.bool(forKey: "betaUpdates") {
+        didSet { UserDefaults.standard.set(betaUpdates, forKey: "betaUpdates") }
+    }
     private var controller: SPUStandardUpdaterController?
     private var observation: AnyCancellable?
 
@@ -26,6 +30,10 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         controller?.checkForUpdates(nil)
+    }
+
+    nonisolated func allowedChannels(for updater: SPUUpdater) -> Set<String> {
+        MainActor.assumeIsolated { betaUpdates ? ["beta"] : [] }
     }
 
     func updaterShouldPromptForPermissionToCheck(forUpdates updater: SPUUpdater) -> Bool { false }
