@@ -15,7 +15,9 @@ sound-reactive indicator while recording. By [**Vardaan**](https://github.com/av
   not request Input Monitoring. Right Option and Right Control are alternatives.
 - No account, cloud transcription, or internet connection needed to dictate.
 
-WhisperKit/Core ML runs a bundled Whisper `base.en` model. yapp keeps no persistent
+WhisperKit/Core ML runs Whisper `base.en` on your Mac. On first launch yapp downloads the
+model once (about 150 MB) from pinned Hugging Face commits and verifies every file; after
+that, dictation needs no internet. yapp keeps no persistent
 transcript history and deletes temporary recordings after completion or cancellation.
 Insertion requires the original input to remain focused; secure fields are excluded.
 Background noise can still cause recognition errors.
@@ -26,15 +28,15 @@ Install Xcode 16.4 or newer (Swift 6), Python 3, and an Apple code-signing
 certificate. Clone this repository, then run:
 
 ```sh
-python3 script/download_model.py
 security find-identity -v -p codesigning
 export YAPP_SIGNING_IDENTITY="YOUR CERTIFICATE NAME OR FINGERPRINT"
 ./build.sh
 open build/yapp.app
 ```
 
-Internet is needed to fetch build dependencies and model assets; the assembled app
-uses bundled local assets only. Run the app bundle rather than `swift run`, so macOS
+Internet is needed to fetch build dependencies, and the app downloads its model on first
+launch. To bundle a model for offline testing, fetch it with `python3 script/download_model.py`
+and build with `YAPP_BUNDLE_MODELS=whisper-base.en`. Run the app bundle rather than `swift run`, so macOS
 can apply its microphone usage description and permissions identity correctly.
 Keep your own signing identity and app location stable between builds. A change in
 signing identity may require granting permissions again. Private keys stay in Keychain.

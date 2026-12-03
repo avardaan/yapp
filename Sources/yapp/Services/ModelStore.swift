@@ -1,30 +1,72 @@
 import CryptoKit
 import Foundation
 
-/// Speech models are not bundled: yapp downloads the ones it needs from the URLs in a signed
-/// manifest (models.json, published on yapp.now and bundled as a fallback), checks every file's
-/// size and SHA-256, and keeps them in ~/Library/Application Support/com.zeroslop.yapp/Models/
-/// as <id>@<version>/<id>/. Downloads resume after interruptions and retry, and older versions
-/// of a model are removed once a new one is complete. A model bundled in the app (development
-/// builds, YAPP_EXTRA_MODELS) is used as is.
+/// Speech models are not bundled. Each model is pinned in code to exact Hugging Face commits;
+/// to install one, yapp lists that commit's files through Hugging Face's API, downloads each from
+/// its pinned URL, and checks it against the hash Hugging Face publishes (SHA-256 for large files,
+/// the git blob hash for small ones). A commit can never change, so neither can the files.
+/// Models live in ~/Library/Application Support/com.zeroslop.yapp/Models/<id>@<version>/<id>/.
+/// Downloads resume after interruptions and retry, and older versions of a model are removed
+/// once a new one is complete. A model bundled in the app (YAPP_BUNDLE_MODELS) is used as is.
 actor ModelStore {
     static let shared = ModelStore()
-    static let manifestURL = URL(string: "https://yapp.now/models.json")!
 
-    struct Manifest: Decodable { let schema: Int; let models: [Model] }
-    struct Model: Decodable {
+    /// One Hugging Face repository at one commit, the folder of it to list, and how its paths map
+    /// to paths inside the model folder (nil skips a file).
+    struct Pin {
+        let repo: String, revision: String, folder: String
+        let map: @Sendable (String) -> String?
+    }
+
+    /// Every model yapp can install. To move to a new model version, change its revision here.
+    static let catalog: [String: [Pin]] = [
+        "whisper-base.en": [
+            Pin(repo: "argmaxinc/whisperkit-coreml", revision: "0f63a7800b00dd0226abd051b906c246e1907482",
+                folder: "openai_whisper-base.en") { strip($0, "openai_whisper-base.en/") },
+            Pin(repo: "openai/whisper-base.en", revision: "911407f4214e0e1d82085af863093ec0b66f9cd6",
+                folder: "") { ["tokenizer.json", "tokenizer_config.json"].contains($0) ? $0 : nil },
+        ],
+        "parakeet-tdt-0.6b-v3": [
+            Pin(repo: "FluidInference/parakeet-tdt-0.6b-v3-coreml", revision: "7dd20fe6b1797d35f5e3307e8b1732d9a178edfe",
+                folder: "") { path in
+                    let top = path.split(separator: "/").first.map(String.init) ?? ""
+                    return ["Preprocessor.mlmodelc", "Encoder.mlmodelc", "Decoder.mlmodelc", "JointDecisionv3.mlmodelc",
+                            "parakeet_v3_vocab.json", "parakeet_vocab.json", "config.json"].contains(top) ? path : nil
+                },
+        ],
+        "nemotron-speech-streaming-en-560ms": [
+            Pin(repo: "FluidInference/nemotron-speech-streaming-en-0.6b-coreml", revision: "0651794847e50f9687bcaa096c3f8ec696ac6fc4",
+                folder: "nemotron_coreml_560ms") { $0.contains("/encoder/") ? nil : strip($0, "nemotron_coreml_560ms/") },
+            Pin(repo: "FluidInference/nemotron-speech-streaming-en-0.6b-coreml", revision: "0651794847e50f9687bcaa096c3f8ec696ac6fc4",
+                folder: "encoder-v2/560ms") { strip($0, "encoder-v2/560ms/").map { "encoder/" + $0 } },
+        ],
+    ]
+
+    private static func strip(_ path: String, _ prefix: String) -> String? {
+        path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : nil
+    }
+
+    /// The version folder name: the pinned commits, shortened, e.g. 0f63a78-911407f.
+    static func version(of pins: [Pin]) -> String {
+        var seen: [String] = []
+        for pin in pins where !seen.contains(String(pin.revision.prefix(7))) { seen.append(String(pin.revision.prefix(7))) }
+        return seen.joined(separator: "-")
+    }
+
+    enum Digest: Equatable { case sha256(String), gitBlob(String) }
+    struct File { let path: String; let url: URL; let size: Int64; let digest: Digest }
+    struct Model {
         let id: String, version: String, files: [File]
         var bytes: Int64 { files.reduce(0) { $0 + $1.size } }
     }
-    struct File: Decodable { let path: String; let url: URL; let size: Int64; let sha256: String }
     struct Location { let url: URL; let version: String; let source: String }
 
     enum StoreError: LocalizedError {
-        case noManifest, unknownModel(String), notEnoughSpace(needed: Int64), corrupt(String), http(Int)
+        case unknownModel(String), listing(String), notEnoughSpace(needed: Int64), corrupt(String), http(Int)
         var errorDescription: String? {
             switch self {
-            case .noManifest: return "Couldn't read the list of models."
             case .unknownModel(let id): return "Unknown model \(id)."
+            case .listing(let repo): return "Couldn't list the files of \(repo)."
             case .notEnoughSpace(let needed): return "Not enough disk space: \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) needed."
             case .corrupt(let path): return "A downloaded file failed verification (\(path))."
             case .http(let status): return "The model server returned \(status)."
@@ -37,41 +79,48 @@ actor ModelStore {
             .appendingPathComponent("com.zeroslop.yapp/Models", isDirectory: true)
     }
     private static let completeMarker = ".complete"
-    private var cached: Manifest?
 
-    // MARK: Manifest
+    // MARK: Hugging Face
 
-    /// The published manifest when it is reachable and correctly signed, else the bundled copy.
-    func manifest() async -> Manifest? {
-        if let cached { return cached }
-        var request = URLRequest(url: Self.manifestURL, timeoutInterval: 10)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        let sigRequest = URLRequest(url: Self.manifestURL.appendingPathExtension("sig"), timeoutInterval: 10)
-        if let (data, _) = try? await URLSession.shared.data(for: request),
-           let (sig, _) = try? await URLSession.shared.data(for: sigRequest),
-           let manifest = Self.verified(data, signature: sig) {
-            cached = manifest
-            return manifest
-        }
-        if let url = Bundle.main.url(forResource: "models", withExtension: "json"),
-           let sigURL = Bundle.main.url(forResource: "models.json", withExtension: "sig"),
-           let data = try? Data(contentsOf: url), let sig = try? Data(contentsOf: sigURL),
-           let manifest = Self.verified(data, signature: sig) {
-            cached = manifest
-            return manifest
-        }
-        return nil
+    private struct TreeEntry: Decodable {
+        struct LFS: Decodable { let oid: String; let size: Int64 }
+        let type: String, path: String, oid: String, size: Int64?
+        let lfs: LFS?
     }
 
-    /// Ed25519 check with the same public key Sparkle uses for app updates.
-    static func verified(_ data: Data, signature: Data) -> Manifest? {
-        guard let keyText = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String,
-              let key = Data(base64Encoded: keyText),
-              let publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: key),
-              let sigText = String(data: signature, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              let sig = Data(base64Encoded: sigText),
-              publicKey.isValidSignature(sig, for: data) else { return nil }
-        return try? JSONDecoder().decode(Manifest.self, from: data)
+    /// Lists the model's files at its pinned commits, following Hugging Face's pagination.
+    func resolve(_ id: String) async throws -> Model {
+        guard let pins = Self.catalog[id] else { throw StoreError.unknownModel(id) }
+        var files: [File] = []
+        for pin in pins {
+            let folder = pin.folder.isEmpty ? "" : "/\(pin.folder)"
+            var next = URL(string: "https://huggingface.co/api/models/\(pin.repo)/tree/\(pin.revision)\(folder)?recursive=true")
+            while let page = next {
+                let (data, response) = try await URLSession.shared.data(for: URLRequest(url: page, timeoutInterval: 30))
+                guard (response as? HTTPURLResponse)?.statusCode == 200,
+                      let entries = try? JSONDecoder().decode([TreeEntry].self, from: data) else { throw StoreError.listing(pin.repo) }
+                for entry in entries where entry.type == "file" {
+                    guard let path = pin.map(entry.path),
+                          let url = URL(string: "https://huggingface.co/\(pin.repo)/resolve/\(pin.revision)/\(entry.path)") else { continue }
+                    let digest: Digest = entry.lfs.map { .sha256($0.oid) } ?? .gitBlob(entry.oid)
+                    files.append(File(path: path, url: url, size: entry.lfs?.size ?? entry.size ?? 0, digest: digest))
+                }
+                next = Self.nextPage(response)
+            }
+        }
+        guard !files.isEmpty else { throw StoreError.listing(id) }
+        return Model(id: id, version: Self.version(of: pins), files: files.sorted { $0.path < $1.path })
+    }
+
+    /// Hugging Face pages long listings with a Link: <…>; rel="next" header.
+    private static func nextPage(_ response: URLResponse) -> URL? {
+        guard let link = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Link") else { return nil }
+        for part in link.split(separator: ",") where part.contains("rel=\"next\"") {
+            if let start = part.firstIndex(of: "<"), let end = part.firstIndex(of: ">") {
+                return URL(string: String(part[part.index(after: start)..<end]))
+            }
+        }
+        return nil
     }
 
     // MARK: Lookup
@@ -102,8 +151,12 @@ actor ModelStore {
     /// Downloads whatever is missing, verifies every file, and returns the ready model.
     /// `progress` reports the fraction of bytes in place, 0...1.
     func install(_ id: String, progress: @escaping @Sendable (Double) -> Void) async throws -> Location {
-        guard let manifest = await manifest() else { throw StoreError.noManifest }
-        guard let model = manifest.models.first(where: { $0.id == id }) else { throw StoreError.unknownModel(id) }
+        // Already complete at the pinned version: nothing to fetch, not even the listing.
+        if let pins = Self.catalog[id],
+           FileManager.default.fileExists(atPath: Self.folder(id, Self.version(of: pins)).appendingPathComponent(Self.completeMarker).path) {
+            return Location(url: Self.folder(id, Self.version(of: pins)).appendingPathComponent(id), version: Self.version(of: pins), source: "downloaded")
+        }
+        let model = try await resolve(id)
         let base = Self.folder(id, model.version)
         let dir = base.appendingPathComponent(id)
         if FileManager.default.fileExists(atPath: base.appendingPathComponent(Self.completeMarker).path) {
@@ -117,7 +170,7 @@ actor ModelStore {
         var pending: [File] = []
         for file in model.files {
             let target = dir.appendingPathComponent(file.path)
-            if Self.size(of: target) == file.size, (try? Self.sha256(of: target)) == file.sha256 { done += file.size }
+            if Self.size(of: target) == file.size, (try? Self.digest(of: target, like: file.digest)) == file.digest { done += file.size }
             else { pending.append(file) }
         }
         let needed = pending.reduce(Int64(0)) { $0 + $1.size } - pending.reduce(Int64(0)) { $0 + Self.size(of: dir.appendingPathComponent($1.path + ".partial")) }
@@ -150,7 +203,7 @@ actor ModelStore {
             if attempt > 0 { try await Task.sleep(for: .seconds(attempt == 1 ? 1 : 4)) }
             do {
                 try await RangedDownload.fetch(file.url, into: partial, expectedSize: file.size, progress: progress)
-                guard size(of: partial) == file.size, try sha256(of: partial) == file.sha256 else {
+                guard size(of: partial) == file.size, try digest(of: partial, like: file.digest) == file.digest else {
                     try? FileManager.default.removeItem(at: partial)
                     throw StoreError.corrupt(file.path)
                 }
@@ -163,6 +216,12 @@ actor ModelStore {
             }
         }
         throw lastError
+    }
+
+    /// Deletes every downloaded version of a model.
+    func discard(_ id: String) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.root.path)) ?? []
+        for name in names where name.hasPrefix("\(id)@") { try? FileManager.default.removeItem(at: Self.root.appendingPathComponent(name)) }
     }
 
     private func removeOtherVersions(of id: String, keeping version: String) {
@@ -195,12 +254,23 @@ actor ModelStore {
         ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value ?? 0
     }
 
-    static func sha256(of url: URL) throws -> String {
+    /// The file's hash in the same form Hugging Face publishes for it.
+    static func digest(of url: URL, like expected: Digest) throws -> Digest {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
-        var hasher = SHA256()
-        while let chunk = try handle.read(upToCount: 8 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        func hex<D: Sequence>(_ bytes: D) -> String where D.Element == UInt8 { bytes.map { String(format: "%02x", $0) }.joined() }
+        switch expected {
+        case .sha256:
+            var hasher = SHA256()
+            while let chunk = try handle.read(upToCount: 8 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+            return .sha256(hex(hasher.finalize()))
+        case .gitBlob:
+            // git hashes "blob <size>\0" followed by the content, with SHA-1.
+            var hasher = Insecure.SHA1()
+            hasher.update(data: Data("blob \(size(of: url))\0".utf8))
+            while let chunk = try handle.read(upToCount: 8 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+            return .gitBlob(hex(hasher.finalize()))
+        }
     }
 }
 

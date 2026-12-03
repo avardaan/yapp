@@ -19,20 +19,24 @@ choices or requirements change, not for routine implementation changes.
 - Updates: Sparkle 2 is initialized only by Check for Updates…; no scheduled checks,
   automatic downloads/installs, or profiling. HTTPS appcast is published by Pages;
   archives on GitHub Releases require Ed25519 signatures. Private key stays in Keychain.
-- AVFoundation captures microphone audio. WhisperKit/Core ML runs bundled Whisper
-  `base.en` and its tokenizer, loaded at launch. The model is not supplied by macOS.
+- AVFoundation captures microphone audio. WhisperKit/Core ML runs Whisper `base.en`,
+  loaded at launch. Models are not bundled or supplied by macOS: `ModelStore` downloads each
+  from Hugging Face commits pinned in code, verifies every file against Hugging Face's published
+  hash, resumes and retries, and keeps it in ~/Library/Application Support/com.zeroslop.yapp/
+  Models/<id>@<version>/, removing older versions. First launch (and the onboarding Preparing
+  screen) shows one "Preparing… N%" step with the spinning yappman while it downloads.
 - Feature flags (`Features`, read once at launch, set with `defaults write`, no UI) ship
   unfinished work turned off and inert. `experimentalModels`: Parakeet TDT 0.6B v3 via
-  FluidAudio as the default model when its files are present (bundled only with
-  YAPP_EXTRA_MODELS; local models live in Models/<model>/, never committed), and Advanced →
-  Live Dictation (Nemotron streaming, downloaded on request). Off: Whisper only, no FluidAudio
+  FluidAudio as the default model, and Advanced → Live Dictation (Nemotron streaming,
+  downloaded when turned on). Off: Whisper only, no FluidAudio
   code runs, nothing downloads. Remove a flag once its feature ships for everyone.
 
 ## Requirements and constraints
 
-- **Offline:** bundle the default model. Missing assets fail locally; never silently
-  download models or fall back to cloud services. Only an explicit, flag-gated Live Dictation
-  request downloads a model, with visible progress, into ~/Library/Application Support/yapp/Models.
+- **Offline:** dictation runs on-device. Model downloads happen only to set up a model
+  (first launch, or turning a model-backed feature on), always with visible progress; never
+  fall back to cloud services. Once a model is installed, nothing needs the network.
+  `YAPP_BUNDLE_MODELS` can bundle local Models/<id>/ folders for offline testing; never commit models.
 - **Permissions:** Microphone and Accessibility only for the normal flow. A one-time nonactivating tutorial appears after permissions; an initial Preparing screen waits for model readiness before practice begins;
   it centers a transient practice box and explains the real activity pill. Shortcut holds dictate into that box until
   dismissed with Escape; show the close hint after the first successful result.

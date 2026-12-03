@@ -100,13 +100,21 @@ final class DictationSession: ObservableObject {
         Diagnostics.shared.record("model.loading", category: "Model")
         do {
             // Live Dictation stays on across launches, but its model only downloads on request.
-            if liveDictation && ModelStore.shared.location(of: LiveTranscriber.modelID) == nil { setLiveDictationPreference(false) }
+            // (--smoke-live, for testing only, lets the smoke check download it.)
+            let smokeLive = Features.experimentalModels && CommandLine.arguments.contains("--smoke-live")
+            if smokeLive { liveDictation = true }
+            else if liveDictation && ModelStore.shared.location(of: LiveTranscriber.modelID) == nil { setLiveDictationPreference(false) }
             engine = try await loadEngine(live: liveDictation, title: "Preparing dictation", alwaysShowProgress: false)
             recordModelReady(since: loadStarted)
             modelBecameReady()
-            if let index = CommandLine.arguments.firstIndex(of: "--smoke-audio"), CommandLine.arguments.count > index + 1,
-               case .standard(let transcriber) = engine {
-                let text = try await transcriber.transcribe(URL(fileURLWithPath: CommandLine.arguments[index + 1]))
+            if let index = CommandLine.arguments.firstIndex(of: "--smoke-audio"), CommandLine.arguments.count > index + 1 {
+                let audio = URL(fileURLWithPath: CommandLine.arguments[index + 1])
+                let text: String
+                switch engine {
+                case .standard(let transcriber): text = try await transcriber.transcribe(audio)
+                case .live(let transcriber): text = try await transcriber.transcribe(file: audio)
+                case nil: text = ""
+                }
                 try text.write(toFile: "/tmp/yapp-smoke-result.txt", atomically: true, encoding: .utf8)
                 NSApp.terminate(nil)
             }
@@ -154,6 +162,19 @@ final class DictationSession: ObservableObject {
     /// needed, or always when the user asked for the change.
     private func loadEngine(live: Bool, title: String, alwaysShowProgress: Bool) async throws -> Engine {
         let id = live ? LiveTranscriber.modelID : (Features.experimentalModels ? ParakeetTranscriber.modelID : Transcriber.modelID)
+        // The experimental default falls back to Whisper if it can't be prepared.
+        if id == ParakeetTranscriber.modelID {
+            do { return try await loadEngine(id: id, title: title, alwaysShowProgress: alwaysShowProgress) }
+            catch {
+                Diagnostics.shared.record("model.fallback", category: "Model", severity: .error, fields: [
+                    "model": id, "error_code": String((error as NSError).code), "error_domain": (error as NSError).domain])
+                return try await loadEngine(id: Transcriber.modelID, title: title, alwaysShowProgress: alwaysShowProgress)
+            }
+        }
+        return try await loadEngine(id: id, title: title, alwaysShowProgress: alwaysShowProgress)
+    }
+
+    private func loadEngine(id: String, title: String, alwaysShowProgress: Bool) async throws -> Engine {
         let downloading = ModelStore.shared.location(of: id) == nil
         guard downloading || alwaysShowProgress else { return try await load(id) { _ in } }
         var percent = 0
@@ -176,10 +197,16 @@ final class DictationSession: ObservableObject {
 
     private func load(_ id: String, progress: @escaping @Sendable (Double) -> Void) async throws -> Engine {
         let folder = try await modelFolder(id, progress: progress)
-        switch id {
-        case LiveTranscriber.modelID: return .live(try await LiveTranscriber.load(from: folder))
-        case ParakeetTranscriber.modelID: return .standard(try await ParakeetTranscriber.load(from: folder))
-        default: return .standard(try await Transcriber.load(from: folder))
+        do {
+            switch id {
+            case LiveTranscriber.modelID: return .live(try await LiveTranscriber.load(from: folder))
+            case ParakeetTranscriber.modelID: return .standard(try await ParakeetTranscriber.load(from: folder))
+            default: return .standard(try await Transcriber.load(from: folder))
+            }
+        } catch {
+            // A downloaded model that won't load is discarded, so the next attempt downloads it again.
+            if modelInUse.source == "downloaded" { await ModelStore.shared.discard(id) }
+            throw error
         }
     }
 

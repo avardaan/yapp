@@ -17,12 +17,10 @@ fi
 security find-identity -v -p codesigning | grep -F "\"$IDENTITY\"" >/dev/null || {
     echo "Missing valid signing identity: $IDENTITY" >&2; exit 1;
 }
-# Models are not bundled: the app downloads them from the signed manifest (website/models.json).
+# Models are not bundled: the app downloads them from Hugging Face commits pinned in ModelStore.swift.
 # To bundle local models anyway (offline testing), list them: YAPP_BUNDLE_MODELS="whisper-base.en".
 BUNDLE_MODELS="${YAPP_BUNDLE_MODELS:-}"
 for model in $BUNDLE_MODELS; do [[ -d "Models/$model" ]] || { echo "Missing model folder: Models/$model" >&2; exit 1; }; done
-cmp -s website/models.json Resources/models.json && cmp -s website/models.json.sig Resources/models.json.sig || {
-    echo "Resources/models.json(.sig) differ from website/; run ./script/sign-model-manifest.sh" >&2; exit 1; }
 swift build -c release
 BIN=$(swift build -c release --show-bin-path)
 # Rebuild only the disposable distribution directory, never the local development app.
@@ -36,7 +34,6 @@ DIAG_KEY=$(security find-generic-password -a "$USER" -s yapp-diagnostics-ingest-
 }
 /usr/libexec/PlistBuddy -c "Add :YappDiagnosticsKey string $DIAG_KEY" "$APP/Contents/Info.plist"
 cp Resources/yapp.icns "$APP/Contents/Resources/yapp.icns"
-cp Resources/models.json Resources/models.json.sig "$APP/Contents/Resources/"
 for model in $BUNDLE_MODELS; do ditto "Models/$model" "$APP/Contents/Resources/Models/$model"; echo "Bundled model: $model"; done
 cp Vendor/WhisperKit/LICENSE "$APP/Contents/Resources/Licenses/WhisperKit-LICENSE"
 cp Vendor/WhisperKit/NOTICES "$APP/Contents/Resources/Licenses/WhisperKit-NOTICES"

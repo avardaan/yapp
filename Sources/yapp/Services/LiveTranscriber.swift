@@ -27,6 +27,18 @@ final class LiveTranscriber {
         return await manager.getPartialTranscript()
     }
 
+    /// For the --smoke-audio check: streams a file through the model as the microphone would.
+    func transcribe(file url: URL) async throws -> String {
+        await begin()
+        let file = try AVAudioFile(forReading: url)
+        while file.framePosition < file.length {
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4096) else { break }
+            try file.read(into: buffer, frameCount: 4096)
+            _ = try await append(buffer)
+        }
+        return try await finish()
+    }
+
     /// Flushes the audio still buffered and returns the final transcript.
     func finish() async throws -> String {
         try await manager.finish()
