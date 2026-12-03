@@ -17,7 +17,9 @@ fi
 security find-identity -v -p codesigning | grep -F "\"$IDENTITY\"" >/dev/null || {
     echo "Missing valid signing identity: $IDENTITY" >&2; exit 1;
 }
-for asset in AudioEncoder.mlmodelc MelSpectrogram.mlmodelc TextDecoder.mlmodelc tokenizer.json tokenizer_config.json config.json generation_config.json; do
+# Bundle exactly these files, so nothing else left in Models/ can slip into a release.
+MODEL_ASSETS=(AudioEncoder.mlmodelc MelSpectrogram.mlmodelc TextDecoder.mlmodelc tokenizer.json tokenizer_config.json config.json generation_config.json)
+for asset in "${MODEL_ASSETS[@]}"; do
     [[ -e "Models/$asset" ]] || { echo "Missing bundled model asset: $asset" >&2; exit 1; }
 done
 swift build -c release
@@ -33,10 +35,14 @@ DIAG_KEY=$(security find-generic-password -a "$USER" -s yapp-diagnostics-ingest-
 }
 /usr/libexec/PlistBuddy -c "Add :YappDiagnosticsKey string $DIAG_KEY" "$APP/Contents/Info.plist"
 cp Resources/yapp.icns "$APP/Contents/Resources/yapp.icns"
-ditto Models "$APP/Contents/Resources/Models"
+for asset in "${MODEL_ASSETS[@]}"; do ditto "Models/$asset" "$APP/Contents/Resources/Models/$asset"; done
 cp Vendor/WhisperKit/LICENSE "$APP/Contents/Resources/Licenses/WhisperKit-LICENSE"
 cp Vendor/WhisperKit/NOTICES "$APP/Contents/Resources/Licenses/WhisperKit-NOTICES"
 cp Resources/Licenses/Whisper-LICENSE "$APP/Contents/Resources/Licenses/Whisper-LICENSE"
+# FluidAudio ships for the experimental models behind Features.experimentalModels; no model of theirs is bundled.
+cp .build/checkouts/FluidAudio/LICENSE "$APP/Contents/Resources/Licenses/FluidAudio-LICENSE"
+cp Resources/Licenses/Parakeet-NOTICE "$APP/Contents/Resources/Licenses/Parakeet-NOTICE"
+cp Resources/Licenses/Nemotron-NOTICE "$APP/Contents/Resources/Licenses/Nemotron-NOTICE"
 cp LICENSE "$APP/Contents/Resources/Licenses/yapp-GPL-3.0.txt"
 while IFS= read -r -d '' bundle; do
     ditto "$bundle" "$APP/Contents/Resources/$(basename "$bundle")"

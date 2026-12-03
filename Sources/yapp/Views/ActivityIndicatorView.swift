@@ -21,6 +21,8 @@ struct ActivityIndicatorView: View {
     @ObservedObject var session: DictationSession
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let gold = Color(red: 244 / 255, green: 178 / 255, blue: 65 / 255)
+    static let previewMaxWidth: CGFloat = 320
+    static let textFont = NSFont.systemFont(ofSize: 13, weight: .medium)
 
     var body: some View {
         TimelineView(.animation(minimumInterval: reduceMotion ? 1 : 1.0 / 60.0)) { timeline in
@@ -28,11 +30,14 @@ struct ActivityIndicatorView: View {
             let processing = session.phase == .transcribing
             let preparing = session.waitingForModel && session.phase != .recording && !processing
             let opening = reduceMotion || preparing ? 25 : 12 + (sin(tick * 9) + 1) * 12
-            if let notice = session.notice, session.phase != .recording, !processing, !preparing {
+            if let message = ActivityIndicator.message(for: session) {
                 HStack(spacing: 8) {
+                    // Spins for the whole time a model is being prepared.
                     PacmanMark(opening: 25).fill(gold).frame(width: 15, height: 15)
-                    Text(notice)
-                        .font(.system(size: 13, weight: .medium))
+                        .rotationEffect(.degrees(session.modelActivity != nil && session.notice == nil && !reduceMotion
+                                                 ? (tick * 240).truncatingRemainder(dividingBy: 360) : 0))
+                    Text(message)
+                        .font(Font(Self.textFont))
                         .foregroundStyle(.white.opacity(0.85))
                         .fixedSize()
                 }
@@ -41,33 +46,45 @@ struct ActivityIndicatorView: View {
                 .background(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255).opacity(0.99), in: Capsule())
                 .overlay(Capsule().strokeBorder(.white.opacity(0.03), lineWidth: 0.5))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("yapp: \(notice)")
+                .accessibilityLabel("yapp: \(message)")
             } else {
-            HStack(spacing: 10) {
-                PacmanMark(opening: opening)
-                    .fill(gold).frame(width: 15, height: 15)
-                HStack(spacing: 3) {
-                    ForEach(0..<7, id: \.self) { index in
-                        if processing {
-                            Circle().fill(gold.opacity(reduceMotion || Int(tick * 7) % 7 == index ? 0.8 : 0.22))
-                                .frame(width: 3, height: 3)
-                                .frame(width: 3, height: 14)
-                        } else {
-                            let weight = 1 - abs(Double(index - 3)) / 5
-                            let preparationLevel = reduceMotion ? 0.35 : (sin(tick * 5 - Double(index) * 0.7) + 1) * 0.3
-                            Capsule().fill(gold.opacity(preparing ? 0.55 : 0.78))
-                                .frame(width: 3, height: 3 + CGFloat((preparing ? preparationLevel : session.inputLevel) * weight) * 12)
-                                .frame(height: 15)
+                let preview = session.phase == .recording ? session.livePreview : ""
+                HStack(spacing: 10) {
+                    PacmanMark(opening: opening)
+                        .fill(gold).frame(width: 15, height: 15)
+                    HStack(spacing: 3) {
+                        ForEach(0..<7, id: \.self) { index in
+                            if processing {
+                                Circle().fill(gold.opacity(reduceMotion || Int(tick * 7) % 7 == index ? 0.8 : 0.22))
+                                    .frame(width: 3, height: 3)
+                                    .frame(width: 3, height: 14)
+                            } else {
+                                let weight = 1 - abs(Double(index - 3)) / 5
+                                let preparationLevel = reduceMotion ? 0.35 : (sin(tick * 5 - Double(index) * 0.7) + 1) * 0.3
+                                Capsule().fill(gold.opacity(preparing ? 0.55 : 0.78))
+                                    .frame(width: 3, height: 3 + CGFloat((preparing ? preparationLevel : session.inputLevel) * weight) * 12)
+                                    .frame(height: 15)
+                            }
                         }
                     }
+                    // Live Dictation: the newest words, truncated at the start.
+                    if !preview.isEmpty {
+                        Text(preview)
+                            .font(Font(Self.textFont))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .frame(maxWidth: Self.previewMaxWidth, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-            }
-            .frame(width: 96, height: 32)
-            .background(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255).opacity(0.99), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.03), lineWidth: 0.5))
-            .accessibilityElement(children: .ignore)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: preparing)
-            .accessibilityLabel(preparing ? "yapp preparing dictation" : processing ? "yapp transcribing" : "yapp recording")
+                .padding(.horizontal, preview.isEmpty ? 0 : 14)
+                .frame(minWidth: 96, minHeight: 32, maxHeight: 32)
+                .background(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255).opacity(0.99), in: Capsule())
+                .overlay(Capsule().strokeBorder(.white.opacity(0.03), lineWidth: 0.5))
+                .accessibilityElement(children: .ignore)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: preparing)
+                .accessibilityLabel(preparing ? "yapp preparing dictation" : processing ? "yapp transcribing" : "yapp recording")
             }
         }
     }

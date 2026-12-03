@@ -31,7 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         Diagnostics.shared.record("app.launched", category: "Lifecycle", fields: [
             "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
-            "build": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+            "build": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
+            "flags": Features.enabled
         ])
         ActivityIndicator.shared.start(session: DictationSession.shared)
         if CommandLine.arguments.contains("--about") { AboutPanel.show() }

@@ -1,0 +1,5 @@
+NVIDIA Nemotron Speech Streaming 0.6B (English) — nvidia/nemotron-speech-streaming-en-0.6b
+Licensed by NVIDIA Corporation under the NVIDIA Open Model License.
+https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+Core ML conversion by FluidInference (FluidInference/nemotron-speech-streaming-en-0.6b-coreml),
+modified from the original by conversion and int8 quantization.

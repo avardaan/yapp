@@ -22,7 +22,17 @@ final class DictationSession: ObservableObject {
     @Published private(set) var notice: String?
     private var noticeTask: Task<Void, Never>?
     private var meterTimer: Timer?
-    private var engine: Transcriber?
+    /// The default bundled model, or Live Dictation's streaming model. Only one is in memory.
+    private enum Engine { case standard(FileTranscriber), live(LiveTranscriber) }
+    private var engine: Engine?
+    private var liveCapture: LiveCapture?
+    /// Live Dictation: words forming while the shortcut is held. Never logged or kept.
+    @Published private(set) var livePreview = ""
+    /// Behind Features.experimentalModels: with the flag off this is always false and nothing
+    /// of Live Dictation runs. The saved preference is kept for when the flag is on.
+    @Published private(set) var liveDictation = Features.experimentalModels && UserDefaults.standard.bool(forKey: "liveDictation")
+    /// Download or load progress while switching models, shown in the menu.
+    @Published private(set) var modelActivity: String?
     private var recorder: AVAudioRecorder?
     private var audioURL: URL?
     private var initialized = false
@@ -87,17 +97,98 @@ final class DictationSession: ObservableObject {
         let loadStarted = ProcessInfo.processInfo.systemUptime
         Diagnostics.shared.record("model.loading", category: "Model")
         do {
-            engine = try await Transcriber.load()
-            Diagnostics.shared.record("model.ready", category: "Model", fields: ["duration_ms": String(Diagnostics.milliseconds(since: loadStarted)), "model": Transcriber.modelName])
+            // Live Dictation stays on across launches, but never downloads at launch.
+            if liveDictation && !LiveTranscriber.isDownloaded { setLiveDictationPreference(false) }
+            engine = try await loadEngine(live: liveDictation)
+            Diagnostics.shared.record("model.ready", category: "Model", fields: ["duration_ms": String(Diagnostics.milliseconds(since: loadStarted)), "model": modelName])
             modelBecameReady()
-            if let index = CommandLine.arguments.firstIndex(of: "--smoke-audio"), CommandLine.arguments.count > index + 1 {
-                let text = try await engine!.transcribe(URL(fileURLWithPath: CommandLine.arguments[index + 1]))
+            if let index = CommandLine.arguments.firstIndex(of: "--smoke-audio"), CommandLine.arguments.count > index + 1,
+               case .standard(let transcriber) = engine {
+                let text = try await transcriber.transcribe(URL(fileURLWithPath: CommandLine.arguments[index + 1]))
                 try text.write(toFile: "/tmp/yapp-smoke-result.txt", atomically: true, encoding: .utf8)
                 NSApp.terminate(nil)
             }
         } catch {
             Diagnostics.shared.record("model.failed", category: "Model", severity: .error, fields: ["duration_ms": String(Diagnostics.milliseconds(since: loadStarted)), "error_code": String((error as NSError).code)])
             fail(error)
+        }
+    }
+
+    private var modelName: String {
+        switch engine {
+        case .standard(let transcriber): return transcriber.modelName
+        case .live: return LiveTranscriber.modelName
+        case nil: return "none"
+        }
+    }
+
+    private func loadEngine(live: Bool) async throws -> Engine {
+        if live { return .live(try await LiveTranscriber.load()) }
+        // Parakeet only behind the flag, and only if its files are present; otherwise Whisper.
+        if Features.experimentalModels, ParakeetTranscriber.location != nil {
+            do { return .standard(try await ParakeetTranscriber.load()) }
+            catch { Diagnostics.shared.record("model.fallback", category: "Model", severity: .error, fields: ["model": ParakeetTranscriber.modelName, "error_code": String((error as NSError).code)]) }
+        }
+        return .standard(try await Transcriber.load())
+    }
+
+    private func setLiveDictationPreference(_ on: Bool) {
+        liveDictation = on
+        UserDefaults.standard.set(on, forKey: "liveDictation")
+    }
+
+    /// Unloads the current model, downloads Live Dictation's model the first time, and loads
+    /// the other one, as one step with one message and percentage. A hold during the switch
+    /// waits for the new model, as at launch. On failure, yapp goes back to the default model.
+    func setLiveDictation(_ on: Bool) {
+        guard Features.experimentalModels, on != liveDictation, phase == .ready || phase == .failed, modelActivity == nil else { return }
+        let started = ProcessInfo.processInfo.systemUptime
+        let title = on ? "Preparing Live Dictation" : "Preparing dictation"
+        let downloading = on && !LiveTranscriber.isDownloaded
+        Diagnostics.shared.record("model.switching", category: "Model", fields: ["live": String(on), "download": String(downloading)])
+        engine = nil
+        phase = .loading
+        status = "\(title)…"
+        // Download fills 0–90%; loading has no progress of its own, so it eases toward 99%.
+        var percent = 0
+        func report(_ value: Int) {
+            percent = max(percent, min(99, value))
+            modelActivity = "\(title)… \(percent)%"
+        }
+        report(0)
+        let easing = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(400))
+                let floor = downloading ? 0 : percent
+                if !downloading || percent >= 90 { report(floor + max(1, (99 - floor) / 12)) }
+            }
+        }
+        Task {
+            do {
+                let next: Engine
+                if downloading {
+                    next = .live(try await LiveTranscriber.downloadAndLoad { fraction in
+                        Task { @MainActor [weak self] in
+                            guard self?.modelActivity != nil else { return }
+                            report(Int(fraction * 90))
+                        }
+                    })
+                } else {
+                    next = try await loadEngine(live: on)
+                }
+                engine = next
+                setLiveDictationPreference(on)
+                Diagnostics.shared.record("model.ready", category: "Model", fields: ["duration_ms": String(Diagnostics.milliseconds(since: started)), "model": modelName])
+            } catch {
+                Diagnostics.shared.record("model.switch_failed", category: "Model", severity: .error, fields: ["live": String(on), "error_code": String((error as NSError).code)])
+                setLiveDictationPreference(false)
+                engine = try? await loadEngine(live: false)
+            }
+            easing.cancel()
+            modelActivity = nil
+            if !liveDictation && on { show(notice: "Couldn't turn on Live Dictation") }
+            if engine == nil { fail(NSError(domain: "yapp", code: 4, userInfo: [NSLocalizedDescriptionKey: "Could not load a speech model."])) }
+            else { modelBecameReady() }
         }
     }
 
@@ -140,6 +231,10 @@ final class DictationSession: ObservableObject {
         do {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("yapp-\(UUID().uuidString).wav")
             audioURL = url
+            if case .live(let transcriber) = engine {
+                try beginLiveRecording(to: url, with: transcriber)
+                return
+            }
             let capture = try AVAudioRecorder(url: url, settings: [
                 AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000,
                 AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
@@ -167,11 +262,47 @@ final class DictationSession: ObservableObject {
         }
     }
 
+    private func beginLiveRecording(to url: URL, with transcriber: LiveTranscriber) throws {
+        livePreview = ""
+        let capture = LiveCapture()
+        liveCapture = capture
+        captureStarted = ProcessInfo.processInfo.systemUptime
+        Task {
+            await transcriber.begin()
+            // A quick tap can end recording before the microphone starts; don't start it late.
+            guard self.liveCapture === capture else { return }
+            do {
+                try capture.start(writingTo: url, into: transcriber,
+                                  level: { level in Task { @MainActor [weak self] in self?.inputLevel = level } },
+                                  partial: { text in Task { @MainActor [weak self] in
+                                      guard self?.phase == .recording else { return }
+                                      self?.livePreview = DictationText.clean(text)
+                                  } })
+                trace("capture.started", fields: ["mode": "live"])
+            } catch {
+                finish("capture_failed", severity: .error, error: error)
+                cleanup(); phase = .ready; status = error.localizedDescription
+            }
+        }
+        clearNotice()
+        phase = .recording
+        status = "Recording · Release shortcut to finish"
+    }
+
     func stop() async {
         guard phase == .recording, let url = audioURL, let engine else { return }
         meterTimer?.invalidate(); meterTimer = nil; inputLevel = 0
         recorder?.stop()
         recorder = nil
+        let liveCapture = self.liveCapture
+        self.liveCapture = nil
+        await liveCapture?.stop()
+        if let stats = liveCapture?.stats {
+            trace("live.capture", fields: ["format": stats.format, "buffers": String(stats.buffers),
+                                           "failures": String(stats.failures), "first_error": stats.firstError,
+                                           "preview_chars": String(livePreview.count)])
+        }
+        livePreview = ""
         if let captureStarted { captureMS = Diagnostics.milliseconds(since: captureStarted) }
         captureStarted = nil
         trace("capture.stopped")
@@ -192,7 +323,11 @@ final class DictationSession: ObservableObject {
             }
             trace("transcription.started")
             let transcriptionStarted = ProcessInfo.processInfo.systemUptime
-            let raw = try await engine.transcribe(url)
+            let raw: String
+            switch engine {
+            case .standard(let transcriber): raw = try await transcriber.transcribe(url)
+            case .live(let transcriber): raw = try await transcriber.finish()
+            }
             transcript = DictationText.clean(raw)
             // Shape only, never words: lengths and whether the model repeated itself.
             trace("transcription.completed", fields: [
@@ -305,6 +440,8 @@ final class DictationSession: ObservableObject {
     private func cleanup() {
         meterTimer?.invalidate(); meterTimer = nil; inputLevel = 0
         recorder?.stop(); recorder = nil
+        if let liveCapture { self.liveCapture = nil; Task { await liveCapture.stop() } }
+        livePreview = ""
         if let audioURL { try? FileManager.default.removeItem(at: audioURL) }
         audioURL = nil
         insertionTarget = nil

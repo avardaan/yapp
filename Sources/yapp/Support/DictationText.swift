@@ -1,6 +1,6 @@
 import Foundation
 
-/// Remove decoder non-speech annotations. Whisper emits brackets, parentheses,
+/// Remove decoder non-speech annotations. Models can emit brackets, parentheses,
 /// asterisks, and music notes only for annotations, never for dictated words.
 enum DictationText {
     static func clean(_ text: String) -> String {

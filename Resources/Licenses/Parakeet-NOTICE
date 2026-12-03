@@ -1,0 +1,6 @@
+NVIDIA Parakeet TDT 0.6B v3 (nvidia/parakeet-tdt-0.6b-v3)
+Copyright NVIDIA Corporation. Licensed under the Creative Commons Attribution 4.0
+International License (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+Source: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+Core ML conversion by FluidInference (FluidInference/parakeet-tdt-0.6b-v3-coreml),
+modified from the original by conversion and int8 quantization of the encoder.

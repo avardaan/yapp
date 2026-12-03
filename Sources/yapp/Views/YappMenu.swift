@@ -44,6 +44,13 @@ struct YappMenu: View {
                 openWindow(id: DiagnosticsSharingView.windowID)
                 NSApp.activate(ignoringOtherApps: true)
             }))
+            if Features.experimentalModels {
+                Toggle("Live Dictation", isOn: Binding(get: { session.liveDictation }, set: { session.setLiveDictation($0) }))
+                    .disabled(session.modelActivity != nil || !(session.phase == .ready || session.phase == .failed))
+                if let activity = session.modelActivity {
+                    Text(activity)
+                }
+            }
             Button("Show Tutorial") { FirstLaunchGuide.shared.replay() }
             Toggle("Beta Updates", isOn: $updater.betaUpdates)
         }

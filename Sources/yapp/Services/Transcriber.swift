@@ -1,10 +1,16 @@
 import Foundation
 import WhisperKit
 
-/// The only place that knows which speech model yapp runs. Swapping models means
-/// replacing this file (plus the package dependency and bundled assets), nothing else.
-final class Transcriber {
+/// A model that transcribes a finished recording file.
+protocol FileTranscriber: AnyObject {
+    var modelName: String { get }
+    func transcribe(_ url: URL) async throws -> String
+}
+
+/// The default model: Whisper base.en, bundled with the app.
+final class Transcriber: FileTranscriber {
     static let modelName = "whisper-base.en"
+    var modelName: String { Self.modelName }
     private let engine: WhisperKit
 
     private init(engine: WhisperKit) { self.engine = engine }

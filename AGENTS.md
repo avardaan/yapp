@@ -21,11 +21,17 @@ choices or requirements change, not for routine implementation changes.
   archives on GitHub Releases require Ed25519 signatures. Private key stays in Keychain.
 - AVFoundation captures microphone audio. WhisperKit/Core ML runs bundled Whisper
   `base.en` and its tokenizer, loaded at launch. The model is not supplied by macOS.
+- Feature flags (`Features`, read once at launch, set with `defaults write`, no UI) ship
+  unfinished work turned off and inert. `experimentalModels`: Parakeet TDT 0.6B v3 via
+  FluidAudio as the default model when its files are present (not bundled), and Advanced →
+  Live Dictation (Nemotron streaming, downloaded on request). Off: Whisper only, no FluidAudio
+  code runs, nothing downloads. Remove a flag once its feature ships for everyone.
 
 ## Requirements and constraints
 
-- **Offline:** bundle all inference assets. Missing assets fail locally; never
-  silently download models or fall back to cloud services.
+- **Offline:** bundle the default model. Missing assets fail locally; never silently
+  download models or fall back to cloud services. Only an explicit, flag-gated Live Dictation
+  request downloads a model, with visible progress, into ~/Library/Application Support/yapp/Models.
 - **Permissions:** Microphone and Accessibility only for the normal flow. A one-time nonactivating tutorial appears after permissions; an initial Preparing screen waits for model readiness before practice begins;
   it centers a transient practice box and explains the real activity pill. Shortcut holds dictate into that box until
   dismissed with Escape; show the close hint after the first successful result.
