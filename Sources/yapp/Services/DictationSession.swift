@@ -63,8 +63,8 @@ final class DictationSession: ObservableObject {
         trace("dictation.started")
         shortcutOwnsRecording = true
         tutorialID = FirstLaunchGuide.shared.practiceID
-        insertionTarget = tutorialID == nil ? TextInsertion.captureTarget() : nil
-        trace("target.captured", fields: insertionTarget?.fields ?? ["target_app": tutorialID == nil ? "none" : "tutorial"])
+        // The focused field is looked up once the microphone is running (see beginRecording), so
+        // the Accessibility query doesn't delay the start of the recording.
         if phase == .loading {
             waitingForModel = true
             trace("dictation.waiting_for_model")
@@ -301,6 +301,7 @@ final class DictationSession: ObservableObject {
 
     /// A pending hold may continue only while it is still owned by the shortcut.
     func modelBecameReady() {
+        warmUpRecorder()
         phase = .ready
         status = "Ready · English · On-device"
         if waitingForModel && shortcutOwnsRecording { scheduleShortcutStart() }
@@ -308,7 +309,6 @@ final class DictationSession: ObservableObject {
 
     func start() {
         guard phase == .ready else { return }
-        if !shortcutOwnsRecording { insertionTarget = TextInsertion.captureTarget() }
         permissionRequest = UUID()
         let request = permissionRequest
         phase = .requestingPermission
@@ -338,21 +338,20 @@ final class DictationSession: ObservableObject {
         do {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("yapp-\(UUID().uuidString).wav")
             audioURL = url
-            AudioScope.shared.dictationStarted()
             if case .live(let transcriber) = engine {
                 try beginLiveRecording(to: url, with: transcriber)
+                AudioScope.shared.dictationStarted()
                 return
             }
-            let capture = try AVAudioRecorder(url: url, settings: [
-                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000,
-                AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
-                AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false
-            ])
+            // Start the microphone first: anything said before it runs is lost.
+            let capture = try AVAudioRecorder(url: url, settings: Self.recordingSettings)
             capture.isMeteringEnabled = true
             guard capture.record() else { throw NSError(domain: "yapp", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not start the microphone."]) }
             recorder = capture
             captureStarted = ProcessInfo.processInfo.systemUptime
             trace("capture.started")
+            captureInsertionTarget()
+            AudioScope.shared.dictationStarted()
             meterTimer?.invalidate()
             meterTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
                 Task { @MainActor [weak self] in
@@ -392,10 +391,35 @@ final class DictationSession: ObservableObject {
                 cleanup(); phase = .ready; status = error.localizedDescription
             }
         }
+        captureInsertionTarget()
         clearNotice()
         phase = .recording
         status = "Recording · Release shortcut to finish"
     }
+
+    /// Remembers the field dictation will paste into (none for the tutorial's practice box).
+    private func captureInsertionTarget() {
+        insertionTarget = tutorialID == nil ? TextInsertion.captureTarget() : nil
+        trace("target.captured", fields: insertionTarget?.fields ?? ["target_app": tutorialID == nil ? "none" : "tutorial"])
+    }
+
+    /// The first recorder an app session sets up takes ~80 ms longer (Core Audio's one-time setup).
+    /// Pay that once when the model is ready instead of at the start of the first dictation.
+    /// Preparing doesn't turn the microphone on, and the empty file is removed at once.
+    private var recorderWarmedUp = false
+    private func warmUpRecorder() {
+        guard !recorderWarmedUp, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return }
+        recorderWarmedUp = true
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("yapp-warmup-\(UUID().uuidString).wav")
+        if let recorder = try? AVAudioRecorder(url: url, settings: Self.recordingSettings) { _ = recorder.prepareToRecord() }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private static let recordingSettings: [String: Any] = [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000,
+        AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
+        AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false
+    ]
 
     func stop() async {
         guard phase == .recording, let url = audioURL, let engine else { return }

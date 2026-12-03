@@ -12,7 +12,7 @@ choices or requirements change, not for routine implementation changes.
   continue into recording only if still held when ready. Early release cancels. While a
   "Preparing… N%" step is showing (download or model switch), the shortcut does nothing but
   bounce the pill.
-- Flow: hold shortcut → capture focused input → record audio → release → reject
+- Flow: hold shortcut → record audio → capture focused input → release → reject
   near-silence → transcribe locally → filter non-speech labels → validate focus
   → paste → delete temporary audio.
 - AppKit global/local event monitors detect shortcuts using Accessibility access.
