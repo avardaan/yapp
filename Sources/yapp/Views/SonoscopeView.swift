@@ -79,7 +79,7 @@ struct SonoscopeView: View {
         }
     }
 
-    /// Recent peaks as centred bars, newest on the right; idle shows a flat line.
+    /// Recent peaks as centred bars on a decibel scale, newest on the right; idle shows a flat line.
     private var waveform: some View {
         Canvas { context, size in
             let peaks = scope.peaks
@@ -89,8 +89,11 @@ struct SonoscopeView: View {
             context.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(.white.opacity(0.12)))
             for (index, peak) in peaks.enumerated() {
                 let x = size.width - CGFloat(peaks.count - index) * width
-                // Square-root scaling so quiet speech is still visible.
-                let height = max(1, CGFloat(sqrt(peak)) * (size.height - 8))
+                // Decibel scale, as audio tools draw it: -60 dBFS (and below) is the centre line,
+                // 0 dBFS is full height, so steady background noise stays low and speech stands out.
+                let db = 20 * log10(max(Double(peak), 1e-6))
+                let level = CGFloat(min(1, max(0, (db + 60) / 60)))
+                let height = max(1, level * (size.height - 8))
                 context.fill(Path(CGRect(x: x, y: mid - height / 2, width: max(1, width - 1), height: height)),
                              with: .color(gold.opacity(session.phase == .recording ? 0.9 : 0.45)))
             }
