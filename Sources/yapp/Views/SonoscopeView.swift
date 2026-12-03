@@ -99,8 +99,10 @@ struct SonoscopeView: View {
 /// makes it the dictation model.
 private struct ModelList: View {
     @ObservedObject private var session = DictationSession.shared
-    /// Bumped after a delete so rows re-check what's on disk.
+    /// Bumped after a delete or download so rows re-check what's on disk.
     @State private var refresh = 0
+    /// Download-only progress (the arrow button), by model id, 0...100.
+    @State private var downloading: [String: Int] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -111,54 +113,62 @@ private struct ModelList: View {
             }
         }
         .padding(8)
-        .frame(width: 400)
+        .frame(width: 420)
         .id(refresh)
     }
 
-    private var busy: Bool { session.modelActivity != nil || !(session.phase == .ready || session.phase == .failed) }
+    private var busy: Bool {
+        session.modelActivity != nil || !downloading.isEmpty || !(session.phase == .ready || session.phase == .failed)
+    }
 
+    /// Clicking a row uses that model (downloading it first if needed). The single slot on the right
+    /// shows the row's state or action: ✓ active, spinner while preparing or downloading, trash to
+    /// delete a downloaded model, arrow to download one without switching to it.
     @ViewBuilder private func row(_ entry: ModelStore.Entry) -> some View {
         let downloaded = ModelStore.shared.location(of: entry.id) != nil
         let selected = session.dictationModelID == entry.id
-        let active = selected && session.currentModel == entry.id && session.modelActivity == nil
         let preparing = selected && session.modelActivity != nil
+        let active = selected && session.currentModel == entry.id && !preparing
+        let percent = downloading[entry.id] ?? (preparing ? session.modelActivity?.split(separator: " ").last.map(String.init) : nil).flatMap { Int($0.dropLast()) }
         HStack(spacing: 10) {
-            Group {
-                if preparing { ProgressView().controlSize(.small) }
-                else if !downloaded { Image(systemName: "arrow.down.circle").foregroundStyle(.secondary) }
-                else { Color.clear }   // Downloaded: the delete button says so.
-            }
-            .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(entry.id).fontWeight(active ? .semibold : .regular)
-                    if active { Text("(active)").foregroundStyle(.secondary) }
-                }
-                Text(detail(entry, downloaded: downloaded, preparing: preparing))
+                Text(entry.id)
+                Text(percent.map { "Preparing \($0)% · \(size(entry))" } ?? size(entry))
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 8)
-            if downloaded && !selected {
-                Button {
-                    Task { await ModelStore.shared.discard(entry.id); refresh += 1 }
-                } label: { Image(systemName: "trash") }
-                .buttonStyle(.borderless)
-                .help("Delete the downloaded model")
-                .disabled(busy)
+            Group {
+                if percent != nil || preparing {
+                    ProgressView().controlSize(.small)
+                } else if active {
+                    Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                } else if downloaded {
+                    Button { Task { await ModelStore.shared.discard(entry.id); refresh += 1 } } label: { Image(systemName: "trash") }
+                        .buttonStyle(.borderless).help("Delete the downloaded model").disabled(busy)
+                } else {
+                    Button { download(entry.id) } label: { Image(systemName: "arrow.down.circle") }
+                        .buttonStyle(.borderless).help("Download without switching to it").disabled(busy)
+                }
             }
+            .frame(width: 22)
         }
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background(selected ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
         .contentShape(Rectangle())
         .onTapGesture { if !selected && !busy { session.setDictationModel(entry.id) } }
-        .opacity(busy && !selected ? 0.5 : 1)
+        .opacity(busy && !selected && downloading[entry.id] == nil ? 0.5 : 1)
     }
 
-    private func detail(_ entry: ModelStore.Entry, downloaded: Bool, preparing: Bool) -> String {
-        let memory = entry.memoryMB.map { "\($0) MB" } ?? "size unknown"
-        if preparing, let activity = session.modelActivity, let percent = activity.split(separator: " ").last {
-            return "Preparing \(percent) · \(memory)"
+    private func size(_ entry: ModelStore.Entry) -> String { entry.memoryMB.map { "\($0) MB" } ?? "size unknown" }
+
+    private func download(_ id: String) {
+        downloading[id] = 0
+        Task {
+            _ = try? await ModelStore.shared.install(id) { fraction in
+                Task { @MainActor in if downloading[id] != nil { downloading[id] = min(99, Int(fraction * 100)) } }
+            }
+            downloading[id] = nil
+            refresh += 1
         }
-        return downloaded ? memory : "Download · \(memory)"
     }
 }
