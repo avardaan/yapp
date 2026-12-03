@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Sonoscope (feature `sonoscope`): a live waveform of what yapp hears while dictating, the text it
-/// produced, and (feature `sonoscope.modelSelector`) a choice of speech model. Nothing here is saved.
+/// produced, and a choice of speech model. Nothing here is saved.
 struct SonoscopeView: View {
     static let windowID = "sonoscope"
     @ObservedObject private var session = DictationSession.shared
@@ -43,7 +43,7 @@ struct SonoscopeView: View {
         HStack {
             Text(statusText).foregroundStyle(.secondary)
             Spacer()
-            if Features.isOn(.sonoscopeModelSelector) {
+            if Features.isOn(.sonoscope) {
                 Button { showingModels.toggle() } label: {
                     HStack(spacing: 4) {
                         Text(session.dictationModelID).lineLimit(1).fixedSize()

@@ -148,14 +148,14 @@ final class DictationSession: ObservableObject {
     /// Which file model dictation uses: the catalog default, or Sonoscope's choice when its model
     /// selector is on.
     var dictationModelID: String {
-        if Features.isOn(.sonoscopeModelSelector), let chosen = UserDefaults.standard.string(forKey: "dictationModel"),
+        if Features.isOn(.sonoscope), let chosen = UserDefaults.standard.string(forKey: "dictationModel"),
            ModelStore.entry(chosen) != nil { return chosen }
         return ModelStore.catalog.defaults.dictation
     }
 
     /// Sonoscope's model selector: switches the dictation model as one "Preparing… N%" step.
     func setDictationModel(_ id: String) {
-        guard Features.isOn(.sonoscopeModelSelector), id != dictationModelID,
+        guard Features.isOn(.sonoscope), id != dictationModelID,
               phase == .ready || phase == .failed, modelActivity == nil else { return }
         UserDefaults.standard.set(id, forKey: "dictationModel")
         guard !liveDictation else { return }   // Applies when Live Dictation is off.
