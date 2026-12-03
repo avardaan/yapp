@@ -6,7 +6,8 @@ choices or requirements change, not for routine implementation changes.
 ## Runtime architecture
 
 - Native macOS menu-bar app: SwiftUI UI with small AppKit bridges. No Dock icon
-  or main window; a nonactivating activity bar, About dialog, and on-demand diagnostic sharing dialog are allowed.
+  or main window; a nonactivating activity bar, About dialog, on-demand diagnostic sharing dialog,
+  and the flag-gated Sonoscope window are allowed.
 - Holding the shortcut during a quick model load shows an indeterminate preparation pill;
   continue into recording only if still held when ready. Early release cancels. While a
   "Preparing… N%" step is showing (download or model switch), the shortcut does nothing but
@@ -33,7 +34,10 @@ choices or requirements change, not for routine implementation changes.
   summary; `Features.isOn(_:)` reads the `features` dictionary in yapp's preferences once at
   launch (`defaults write com.zeroslop.yapp features -dict-add liveDictation -bool true`). No UI
   yet. Off means inert: no menu item, nothing runs or downloads. `liveDictation`: Advanced →
-  Live Dictation (Nemotron streaming, downloaded when turned on). Remove a feature once it ships.
+  Live Dictation (Nemotron streaming, downloaded when turned on). `sonoscope`: Advanced → Show Sonoscope, a window with a live
+  waveform (tapped only during dictation, only while the window is open) and the last transcript
+  (memory only, cleared on close). `sonoscope.modelSelector` (nested; needs `sonoscope`): choose
+  the dictation model from the catalog. Remove a feature once it ships.
 
 ## Requirements and constraints
 

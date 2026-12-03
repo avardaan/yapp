@@ -16,6 +16,11 @@ struct YappApp: App {
         }
         .menuBarExtraStyle(.menu)
 
+        Window("Sonoscope", id: SonoscopeView.windowID) {
+            SonoscopeView()
+        }
+        .defaultPosition(.center)
+
         Window("Share Diagnostics", id: DiagnosticsSharingView.windowID) {
             DiagnosticsSharingView()
         }

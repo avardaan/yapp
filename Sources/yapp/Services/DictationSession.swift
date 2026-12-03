@@ -137,7 +137,45 @@ final class DictationSession: ObservableObject {
     }
 
     /// Which model and version are in use, and where it came from, for diagnostics.
-    private var modelInUse = (id: "none", version: "none", source: "none")
+    private var modelInUse = (id: "none", version: "none", source: "none") {
+        didSet { currentModel = modelInUse.id }
+    }
+    /// The model loaded now, for Sonoscope.
+    @Published private(set) var currentModel = "none"
+    /// The last transcript, shown in Sonoscope. Memory only; cleared when its window closes.
+    @Published var scopeTranscript = ""
+
+    /// Which file model dictation uses: the catalog default, or Sonoscope's choice when its model
+    /// selector is on.
+    var dictationModelID: String {
+        if Features.isOn(.sonoscopeModelSelector), let chosen = UserDefaults.standard.string(forKey: "dictationModel"),
+           ModelStore.entry(chosen)?.engine == "fluidaudio-parakeet" { return chosen }
+        return ModelStore.catalog.defaults.dictation
+    }
+
+    /// Sonoscope's model selector: switches the dictation model as one "Preparing… N%" step.
+    func setDictationModel(_ id: String) {
+        guard Features.isOn(.sonoscopeModelSelector), id != dictationModelID,
+              phase == .ready || phase == .failed, modelActivity == nil else { return }
+        UserDefaults.standard.set(id, forKey: "dictationModel")
+        guard !liveDictation else { return }   // Applies when Live Dictation is off.
+        let started = ProcessInfo.processInfo.systemUptime
+        Diagnostics.shared.record("model.switching", category: "Model", fields: ["model": id])
+        engine = nil
+        phase = .loading
+        status = "Preparing dictation…"
+        Task {
+            do {
+                engine = try await loadEngine(live: false, title: "Preparing dictation", alwaysShowProgress: true)
+                recordModelReady(since: started)
+                modelBecameReady()
+            } catch {
+                Diagnostics.shared.record("model.switch_failed", category: "Model", severity: .error, fields: ["model": id, "error_code": String((error as NSError).code)])
+                show(notice: "Couldn't prepare dictation")
+                fail(error)
+            }
+        }
+    }
 
     private func recordModelReady(since started: TimeInterval) {
         Diagnostics.shared.record("model.ready", category: "Model", fields: [
@@ -173,7 +211,7 @@ final class DictationSession: ObservableObject {
     /// needed, or always when the user asked for the change.
     private func loadEngine(live: Bool, title: String, alwaysShowProgress: Bool) async throws -> Engine {
         // Which model each role uses is set in Resources/models.json ("defaults").
-        let id = live ? ModelStore.catalog.defaults.liveDictation : ModelStore.catalog.defaults.dictation
+        let id = live ? ModelStore.catalog.defaults.liveDictation : dictationModelID
         return try await loadEngine(id: id, title: title, alwaysShowProgress: alwaysShowProgress)
     }
 
@@ -290,6 +328,7 @@ final class DictationSession: ObservableObject {
         do {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("yapp-\(UUID().uuidString).wav")
             audioURL = url
+            AudioScope.shared.dictationStarted()
             if case .live(let transcriber) = engine {
                 try beginLiveRecording(to: url, with: transcriber)
                 return
@@ -353,6 +392,7 @@ final class DictationSession: ObservableObject {
         meterTimer?.invalidate(); meterTimer = nil; inputLevel = 0
         recorder?.stop()
         recorder = nil
+        AudioScope.shared.dictationEnded()
         let liveCapture = self.liveCapture
         self.liveCapture = nil
         await liveCapture?.stop()
@@ -388,6 +428,8 @@ final class DictationSession: ObservableObject {
             case .live(let transcriber): raw = try await transcriber.finish()
             }
             transcript = DictationText.clean(raw)
+            // Sonoscope shows it; kept in memory only, and only while its window is open.
+            if AudioScope.shared.isWatching { scopeTranscript = transcript }
             // Shape only, never words: lengths and whether the model repeated itself.
             trace("transcription.completed", fields: [
                 "duration_ms": String(Diagnostics.milliseconds(since: transcriptionStarted)),
@@ -499,6 +541,7 @@ final class DictationSession: ObservableObject {
     private func cleanup() {
         meterTimer?.invalidate(); meterTimer = nil; inputLevel = 0
         recorder?.stop(); recorder = nil
+        AudioScope.shared.dictationEnded()
         if let liveCapture { self.liveCapture = nil; Task { await liveCapture.stop() } }
         livePreview = ""
         if let audioURL { try? FileManager.default.removeItem(at: audioURL) }

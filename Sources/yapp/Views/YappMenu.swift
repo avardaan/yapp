@@ -37,8 +37,12 @@ struct YappMenu: View {
             }
         }
         Menu("Advanced") {
-            Button("Show Sonoscope") { }
-                .disabled(true)
+            if Features.isOn(.sonoscope) {
+                Button("Show Sonoscope") {
+                    openWindow(id: SonoscopeView.windowID)
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+            }
             // Checked while sharing is on; choosing it always opens the window to start or stop.
             Toggle("Share Diagnostics", isOn: Binding(get: { sharing.isOn }, set: { _ in
                 openWindow(id: DiagnosticsSharingView.windowID)
