@@ -21,7 +21,7 @@ No update network requests are needed for normal dictation or app launch.
 
 ## Publishing
 
-1. Increase both version and build number in Info.plist; add release notes under
+1. Run `./script/set-version.sh <version>` (sets the version, build number +1); add release notes under
    `docs/releases/<version>.md`. Commit and tag the exact source used for the app.
 2. Set `YAPP_RELEASE_IDENTITY` and run `./script/release.sh --notarize`.
    SwiftPM resolves the pinned Sparkle distribution. The script embeds framework
