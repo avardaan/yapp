@@ -10,9 +10,7 @@ protocol FileTranscriber: AnyObject {
 /// Whisper base.en through WhisperKit. Not used at the moment: Parakeet is the default. Kept, with its
 /// pinned download in ModelStore, until we decide what to do with it.
 final class Transcriber: FileTranscriber {
-    static let modelName = "whisper-base.en"
-    static let modelID = "whisper-base.en"
-    var modelName: String { Self.modelName }
+    let modelName = "openai/whisper-base.en"
     private let engine: WhisperKit
 
     private init(engine: WhisperKit) { self.engine = engine }

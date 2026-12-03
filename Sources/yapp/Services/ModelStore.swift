@@ -1,55 +1,70 @@
 import CryptoKit
 import Foundation
 
-/// Speech models are not bundled. Each model is pinned in code to exact Hugging Face commits;
+/// Speech models are not bundled. Each model in Resources/models.json is pinned to exact Hugging Face commits;
 /// to install one, yapp lists that commit's files through Hugging Face's API, downloads each from
 /// its pinned URL, and checks it against the hash Hugging Face publishes (SHA-256 for large files,
 /// the git blob hash for small ones). A commit can never change, so neither can the files.
-/// Models live in ~/Library/Application Support/com.zeroslop.yapp/Models/<id>@<version>/<id>/.
-/// Downloads resume after interruptions and retry, and older versions of a model are removed
-/// once a new one is complete. A model bundled in the app (YAPP_BUNDLE_MODELS) is used as is.
+/// Models live in ~/Library/Application Support/com.zeroslop.yapp/Models/<org>/<name>/, named by
+/// their Hugging Face id, with a .yapp-model.json recording the id, version, and commits. Downloads
+/// resume after interruptions and retry, and replace an older version only once complete. A model bundled in the app (YAPP_BUNDLE_MODELS) is used as is.
 actor ModelStore {
     static let shared = ModelStore()
 
-    /// One Hugging Face repository at one commit, the folder of it to list, and how its paths map
-    /// to paths inside the model folder (nil skips a file).
-    struct Pin {
-        let repo: String, revision: String, folder: String
-        let map: @Sendable (String) -> String?
+    /// The model catalog, Resources/models.json: every model yapp can install, keyed by its
+    /// Hugging Face id, with the pinned Core ML source(s) to download and the engine that runs it.
+    struct Catalog: Decodable {
+        struct Defaults: Decodable { let dictation: String; let liveDictation: String }
+        let defaults: Defaults
+        let models: [Entry]
     }
 
-    /// Every model yapp can install. To move to a new model version, change its revision here.
-    static let catalog: [String: [Pin]] = [
-        "whisper-base.en": [
-            Pin(repo: "argmaxinc/whisperkit-coreml", revision: "0f63a7800b00dd0226abd051b906c246e1907482",
-                folder: "openai_whisper-base.en") { strip($0, "openai_whisper-base.en/") },
-            Pin(repo: "openai/whisper-base.en", revision: "911407f4214e0e1d82085af863093ec0b66f9cd6",
-                folder: "") { ["tokenizer.json", "tokenizer_config.json"].contains($0) ? $0 : nil },
-        ],
-        "parakeet-tdt-0.6b-v3": [
-            Pin(repo: "FluidInference/parakeet-tdt-0.6b-v3-coreml", revision: "7dd20fe6b1797d35f5e3307e8b1732d9a178edfe",
-                folder: "") { path in
-                    let top = path.split(separator: "/").first.map(String.init) ?? ""
-                    return ["Preprocessor.mlmodelc", "Encoder.mlmodelc", "Decoder.mlmodelc", "JointDecisionv3.mlmodelc",
-                            "parakeet_v3_vocab.json", "parakeet_vocab.json", "config.json"].contains(top) ? path : nil
-                },
-        ],
-        "nemotron-speech-streaming-en-560ms": [
-            Pin(repo: "FluidInference/nemotron-speech-streaming-en-0.6b-coreml", revision: "0651794847e50f9687bcaa096c3f8ec696ac6fc4",
-                folder: "nemotron_coreml_560ms") { $0.contains("/encoder/") ? nil : strip($0, "nemotron_coreml_560ms/") },
-            Pin(repo: "FluidInference/nemotron-speech-streaming-en-0.6b-coreml", revision: "0651794847e50f9687bcaa096c3f8ec696ac6fc4",
-                folder: "encoder-v2/560ms") { strip($0, "encoder-v2/560ms/").map { "encoder/" + $0 } },
-        ],
-    ]
-
-    private static func strip(_ path: String, _ prefix: String) -> String? {
-        path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : nil
+    struct Entry: Decodable {
+        /// The original model's Hugging Face id, e.g. moondream/parakeet-ultra.
+        let id: String
+        /// Which runtime loads it: whisperkit, fluidaudio-parakeet, fluidaudio-nemotron-streaming.
+        let engine: String
+        /// Engine-specific flavor, e.g. ultra or v3 for Parakeet, 560ms for Nemotron.
+        let variant: String?
+        let sources: [Source]
     }
+
+    /// One Hugging Face repository at one commit. `path` is the repo folder to take (its prefix is
+    /// dropped); `include` keeps only these top-level names; `exclude` drops paths with these
+    /// prefixes; `into` places the files in a subfolder.
+    struct Source: Decodable {
+        let repo: String, revision: String
+        let path: String?, include: [String]?, exclude: [String]?, into: String?
+
+        func localPath(for repoPath: String) -> String? {
+            var local = repoPath
+            if let path, !path.isEmpty {
+                guard local.hasPrefix(path + "/") else { return nil }
+                local = String(local.dropFirst(path.count + 1))
+            }
+            let top = local.split(separator: "/").first.map(String.init) ?? local
+            if let include, !include.contains(top) { return nil }
+            if let exclude, exclude.contains(where: { local.hasPrefix($0) }) { return nil }
+            if let into { local = into + "/" + local }
+            return local
+        }
+    }
+
+    static let catalog: Catalog = {
+        guard let url = Bundle.main.url(forResource: "models", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let catalog = try? JSONDecoder().decode(Catalog.self, from: data) else {
+            return Catalog(defaults: .init(dictation: "", liveDictation: ""), models: [])
+        }
+        return catalog
+    }()
+
+    static func entry(_ id: String) -> Entry? { catalog.models.first { $0.id == id } }
 
     /// The version folder name: the pinned commits, shortened, e.g. 0f63a78-911407f.
-    static func version(of pins: [Pin]) -> String {
+    static func version(of entry: Entry) -> String {
         var seen: [String] = []
-        for pin in pins where !seen.contains(String(pin.revision.prefix(7))) { seen.append(String(pin.revision.prefix(7))) }
+        for source in entry.sources where !seen.contains(String(source.revision.prefix(7))) { seen.append(String(source.revision.prefix(7))) }
         return seen.joined(separator: "-")
     }
 
@@ -78,7 +93,6 @@ actor ModelStore {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("com.zeroslop.yapp/Models", isDirectory: true)
     }
-    private static let completeMarker = ".complete"
 
     // MARK: Hugging Face
 
@@ -90,17 +104,17 @@ actor ModelStore {
 
     /// Lists the model's files at its pinned commits, following Hugging Face's pagination.
     func resolve(_ id: String) async throws -> Model {
-        guard let pins = Self.catalog[id] else { throw StoreError.unknownModel(id) }
+        guard let entry = Self.entry(id) else { throw StoreError.unknownModel(id) }
         var files: [File] = []
-        for pin in pins {
-            let folder = pin.folder.isEmpty ? "" : "/\(pin.folder)"
+        for pin in entry.sources {
+            let folder = (pin.path ?? "").isEmpty ? "" : "/\(pin.path!)"
             var next = URL(string: "https://huggingface.co/api/models/\(pin.repo)/tree/\(pin.revision)\(folder)?recursive=true")
             while let page = next {
                 let (data, response) = try await URLSession.shared.data(for: URLRequest(url: page, timeoutInterval: 30))
                 guard (response as? HTTPURLResponse)?.statusCode == 200,
                       let entries = try? JSONDecoder().decode([TreeEntry].self, from: data) else { throw StoreError.listing(pin.repo) }
                 for entry in entries where entry.type == "file" {
-                    guard let path = pin.map(entry.path),
+                    guard let path = pin.localPath(for: entry.path),
                           let url = URL(string: "https://huggingface.co/\(pin.repo)/resolve/\(pin.revision)/\(entry.path)") else { continue }
                     let digest: Digest = entry.lfs.map { .sha256($0.oid) } ?? .gitBlob(entry.oid)
                     files.append(File(path: path, url: url, size: entry.lfs?.size ?? entry.size ?? 0, digest: digest))
@@ -109,7 +123,7 @@ actor ModelStore {
             }
         }
         guard !files.isEmpty else { throw StoreError.listing(id) }
-        return Model(id: id, version: Self.version(of: pins), files: files.sorted { $0.path < $1.path })
+        return Model(id: id, version: Self.version(of: entry), files: files.sorted { $0.path < $1.path })
     }
 
     /// Hugging Face pages long listings with a Link: <…>; rel="next" header.
@@ -125,45 +139,50 @@ actor ModelStore {
 
     // MARK: Lookup
 
-    /// Where a ready copy of the model is, without touching the network: bundled first, then
-    /// the newest complete download.
+    /// A model's folder: its Hugging Face id as nested folders, e.g. Models/moondream/parakeet-ultra/.
+    /// (Parakeet's loader also requires the last folder to be the repository's name, which it is.)
+    static func folder(_ id: String) -> URL { root.appendingPathComponent(id, isDirectory: true) }
+
+    /// Where an unfinished download is kept, next to the model's folder, until it is complete.
+    private static func staging(_ id: String) -> URL {
+        let target = folder(id)
+        return target.deletingLastPathComponent().appendingPathComponent(".\(target.lastPathComponent).download", isDirectory: true)
+    }
+
+    /// Written into a model's folder once every file is verified: what it is and which commits.
+    private struct Marker: Codable {
+        struct Commit: Codable { let repo: String; let revision: String }
+        let id: String, version: String, sources: [Commit]
+    }
+    private static let markerName = ".yapp-model.json"
+
+    /// Where a ready copy of the model is, without touching the network: bundled first, then a
+    /// completed download (any version, so an older one still works offline).
     nonisolated func location(of id: String) -> Location? {
         if let bundled = Bundle.main.resourceURL?.appendingPathComponent("Models/\(id)"),
            FileManager.default.fileExists(atPath: bundled.path) {
             return Location(url: bundled, version: "bundled", source: "bundle")
         }
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.root.path)) ?? []
-        let complete = names.filter { $0.hasPrefix("\(id)@") }.map { Self.root.appendingPathComponent($0) }
-            .filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent(Self.completeMarker).path) }
-            .sorted { Self.modified($0) > Self.modified($1) }
-        guard let folder = complete.first else { return nil }
-        return Location(url: folder.appendingPathComponent(id), version: String(folder.lastPathComponent.dropFirst(id.count + 1)), source: "downloaded")
+        let folder = Self.folder(id)
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent(Self.markerName)),
+              let marker = try? JSONDecoder().decode(Marker.self, from: data) else { return nil }
+        return Location(url: folder, version: marker.version, source: "downloaded")
     }
-
-    private static func modified(_ url: URL) -> Date {
-        (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-    }
-
-    private static func folder(_ id: String, _ version: String) -> URL { root.appendingPathComponent("\(id)@\(version)") }
 
     // MARK: Install
 
-    /// Downloads whatever is missing, verifies every file, and returns the ready model.
+    /// Downloads whatever is missing, verifies every file, and returns the ready model. Files go to
+    /// a staging folder first and replace the model's folder only once all of them check out.
     /// `progress` reports the fraction of bytes in place, 0...1.
     func install(_ id: String, progress: @escaping @Sendable (Double) -> Void) async throws -> Location {
+        guard let entry = Self.entry(id) else { throw StoreError.unknownModel(id) }
+        let version = Self.version(of: entry)
         // Already complete at the pinned version: nothing to fetch, not even the listing.
-        if let pins = Self.catalog[id],
-           FileManager.default.fileExists(atPath: Self.folder(id, Self.version(of: pins)).appendingPathComponent(Self.completeMarker).path) {
-            return Location(url: Self.folder(id, Self.version(of: pins)).appendingPathComponent(id), version: Self.version(of: pins), source: "downloaded")
-        }
+        if let ready = location(of: id), ready.version == version { return ready }
+
         let model = try await resolve(id)
-        let base = Self.folder(id, model.version)
-        let dir = base.appendingPathComponent(id)
-        if FileManager.default.fileExists(atPath: base.appendingPathComponent(Self.completeMarker).path) {
-            return Location(url: dir, version: model.version, source: "downloaded")
-        }
+        let dir = Self.staging(id)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        adoptLegacyCopy(of: id, into: dir)
 
         // Files already complete and verified count as done; partial files resume.
         var done: Int64 = 0
@@ -189,9 +208,16 @@ actor ModelStore {
             }
             done += file.size
         }
-        FileManager.default.createFile(atPath: base.appendingPathComponent(Self.completeMarker).path, contents: Data())
-        removeOtherVersions(of: id, keeping: model.version)
-        return Location(url: dir, version: model.version, source: "downloaded")
+
+        // Complete: label it, then swap it in for any older version.
+        let marker = Marker(id: id, version: version, sources: entry.sources.map { .init(repo: $0.repo, revision: $0.revision) })
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(marker).write(to: dir.appendingPathComponent(Self.markerName))
+        let folder = Self.folder(id)
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.moveItem(at: dir, to: folder)
+        return Location(url: folder, version: version, source: "downloaded")
     }
 
     /// Downloads one file with up to three attempts, resuming from what is already on disk.
@@ -218,34 +244,10 @@ actor ModelStore {
         throw lastError
     }
 
-    /// Deletes every downloaded version of a model.
+    /// Deletes a downloaded model and any unfinished download of it.
     func discard(_ id: String) {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.root.path)) ?? []
-        for name in names where name.hasPrefix("\(id)@") { try? FileManager.default.removeItem(at: Self.root.appendingPathComponent(name)) }
-    }
-
-    private func removeOtherVersions(of id: String, keeping version: String) {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.root.path)) ?? []
-        for name in names where name.hasPrefix("\(id)@") && name != "\(id)@\(version)" {
-            try? FileManager.default.removeItem(at: Self.root.appendingPathComponent(name))
-        }
-    }
-
-    /// Experimental builds kept Live Dictation's model in ~/Library/Application Support/yapp.
-    /// Move matching files over (they are verified like any other), then remove the old folder.
-    private func adoptLegacyCopy(of id: String, into dir: URL) {
-        let legacyRoot = Self.root.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("yapp")
-        let legacy = ["nemotron-speech-streaming-en-560ms": "Models/nemotron-streaming/560ms"][id].map { legacyRoot.appendingPathComponent($0) }
-        if let legacy, let files = FileManager.default.enumerator(at: legacy, includingPropertiesForKeys: [.isRegularFileKey]) {
-            for case let file as URL in files where (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
-                let relative = file.path.replacingOccurrences(of: legacy.path + "/", with: "")
-                let target = dir.appendingPathComponent(relative)
-                guard !FileManager.default.fileExists(atPath: target.path), !relative.hasPrefix(".") else { continue }
-                try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? FileManager.default.moveItem(at: file, to: target)
-            }
-        }
-        if FileManager.default.fileExists(atPath: legacyRoot.path) { try? FileManager.default.removeItem(at: legacyRoot) }
+        try? FileManager.default.removeItem(at: Self.folder(id))
+        try? FileManager.default.removeItem(at: Self.staging(id))
     }
 
     // MARK: Helpers

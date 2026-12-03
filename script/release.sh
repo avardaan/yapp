@@ -34,6 +34,7 @@ DIAG_KEY=$(security find-generic-password -a "$USER" -s yapp-diagnostics-ingest-
 }
 /usr/libexec/PlistBuddy -c "Add :YappDiagnosticsKey string $DIAG_KEY" "$APP/Contents/Info.plist"
 cp Resources/yapp.icns "$APP/Contents/Resources/yapp.icns"
+cp Resources/models.json "$APP/Contents/Resources/models.json"
 for model in $BUNDLE_MODELS; do ditto "Models/$model" "$APP/Contents/Resources/Models/$model"; echo "Bundled model: $model"; done
 cp Vendor/WhisperKit/LICENSE "$APP/Contents/Resources/Licenses/WhisperKit-LICENSE"
 cp Vendor/WhisperKit/NOTICES "$APP/Contents/Resources/Licenses/WhisperKit-NOTICES"

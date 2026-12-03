@@ -21,12 +21,14 @@ choices or requirements change, not for routine implementation changes.
 - Updates: Sparkle 2 is initialized only by Check for Updates…; no scheduled checks,
   automatic downloads/installs, or profiling. HTTPS appcast is published by Pages;
   archives on GitHub Releases require Ed25519 signatures. Private key stays in Keychain.
-- AVFoundation captures microphone audio. FluidAudio/Core ML runs NVIDIA Parakeet TDT 0.6B v3,
-  loaded at launch. Whisper `base.en` (WhisperKit) stays in the model catalog, unused for now. Models are not bundled or supplied by macOS: `ModelStore` downloads each
-  from Hugging Face commits pinned in code, verifies every file against Hugging Face's published
-  hash, resumes and retries, and keeps it in ~/Library/Application Support/com.zeroslop.yapp/
-  Models/<id>@<version>/, removing older versions. First launch (and the onboarding Preparing
-  screen) shows one "Preparing… N%" step with the spinning yappman while it downloads.
+- AVFoundation captures microphone audio. The dictation model is set in `Resources/models.json`
+  (default `moondream/parakeet-ultra`, run by FluidAudio/Core ML), loaded at launch. That catalog
+  lists every model by its Hugging Face id, the pinned Core ML repo commits to download, and the
+  engine that runs it. Models are not bundled or supplied by macOS: `ModelStore` downloads them,
+  verifies every file against Hugging Face's published hash, resumes and retries, and keeps each in
+  ~/Library/Application Support/com.zeroslop.yapp/Models/<org>/<name>/ with a `.yapp-model.json`
+  (id, version, commits), replacing an older version only once a new one is complete. First launch
+  shows one "Preparing… N%" step with the spinning yappman while it downloads.
 - Feature flags: `Feature` (Support/Features.swift) lists each unfinished feature with a title and
   summary; `Features.isOn(_:)` reads the `features` dictionary in yapp's preferences once at
   launch (`defaults write com.zeroslop.yapp features -dict-add liveDictation -bool true`). No UI

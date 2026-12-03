@@ -113,7 +113,7 @@ final class DictationSession: ObservableObject {
             // (--smoke-live, for testing only, lets the smoke check download it.)
             let smokeLive = Features.isOn(.liveDictation) && CommandLine.arguments.contains("--smoke-live")
             if smokeLive { liveDictation = true }
-            else if liveDictation && ModelStore.shared.location(of: LiveTranscriber.modelID) == nil { setLiveDictationPreference(false) }
+            else if liveDictation && ModelStore.shared.location(of: ModelStore.catalog.defaults.liveDictation) == nil { setLiveDictationPreference(false) }
             engine = try await loadEngine(live: liveDictation, title: "Preparing dictation", alwaysShowProgress: showProgress)
             recordModelReady(since: loadStarted)
             modelBecameReady()
@@ -132,6 +132,7 @@ final class DictationSession: ObservableObject {
             Diagnostics.shared.record("model.failed", category: "Model", severity: .error, fields: ["duration_ms": String(Diagnostics.milliseconds(since: loadStarted)), "error_code": String((error as NSError).code), "error_domain": (error as NSError).domain])
             show(notice: "Couldn't prepare dictation")
             fail(error)
+            if CommandLine.arguments.contains("--smoke-audio") { NSApp.terminate(nil) }
         }
     }
 
@@ -171,8 +172,8 @@ final class DictationSession: ObservableObject {
     /// loading, which has no progress of its own, eases toward 99%. Shown only when a download is
     /// needed, or always when the user asked for the change.
     private func loadEngine(live: Bool, title: String, alwaysShowProgress: Bool) async throws -> Engine {
-        // Parakeet is the default model. (Whisper stays in ModelStore's catalog, unused for now.)
-        let id = live ? LiveTranscriber.modelID : ParakeetTranscriber.modelID
+        // Which model each role uses is set in Resources/models.json ("defaults").
+        let id = live ? ModelStore.catalog.defaults.liveDictation : ModelStore.catalog.defaults.dictation
         return try await loadEngine(id: id, title: title, alwaysShowProgress: alwaysShowProgress)
     }
 
@@ -204,10 +205,12 @@ final class DictationSession: ObservableObject {
     private func load(_ id: String, progress: @escaping @Sendable (Double) -> Void) async throws -> Engine {
         let folder = try await modelFolder(id, progress: progress)
         do {
-            switch id {
-            case LiveTranscriber.modelID: return .live(try await LiveTranscriber.load(from: folder))
-            case ParakeetTranscriber.modelID: return .standard(try await ParakeetTranscriber.load(from: folder))
-            default: return .standard(try await Transcriber.load(from: folder))
+            let entry = ModelStore.entry(id)
+            switch entry?.engine {
+            case "fluidaudio-nemotron-streaming": return .live(try await LiveTranscriber.load(from: folder))
+            case "fluidaudio-parakeet": return .standard(try await ParakeetTranscriber.load(id, variant: entry?.variant, from: folder))
+            case "whisperkit": return .standard(try await Transcriber.load(from: folder))
+            default: throw ModelStore.StoreError.unknownModel(id)
             }
         } catch {
             // A downloaded model that won't load is discarded, so the next attempt downloads it again.

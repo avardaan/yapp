@@ -1,0 +1,69 @@
+{
+  "defaults": {
+    "dictation": "moondream/parakeet-ultra",
+    "liveDictation": "nvidia/nemotron-speech-streaming-en-0.6b"
+  },
+  "models": [
+    {
+      "id": "moondream/parakeet-ultra",
+      "engine": "fluidaudio-parakeet",
+      "variant": "ultra",
+      "sources": [
+        {
+          "repo": "FluidInference/parakeet-ultra-coreml",
+          "revision": "95eaa59a39d4394f047a4dc5cce480388a60d1b6",
+          "include": ["Preprocessor.mlmodelc", "Encoder.mlmodelc", "Decoder.mlmodelc", "JointDecisionv3.mlmodelc",
+                      "parakeet_v3_vocab.json", "parakeet_vocab.json", "config.json"]
+        }
+      ]
+    },
+    {
+      "id": "nvidia/parakeet-tdt-0.6b-v3",
+      "engine": "fluidaudio-parakeet",
+      "variant": "v3",
+      "sources": [
+        {
+          "repo": "FluidInference/parakeet-tdt-0.6b-v3-coreml",
+          "revision": "7dd20fe6b1797d35f5e3307e8b1732d9a178edfe",
+          "include": ["Preprocessor.mlmodelc", "Encoder.mlmodelc", "Decoder.mlmodelc", "JointDecisionv3.mlmodelc",
+                      "parakeet_v3_vocab.json", "parakeet_vocab.json", "config.json"]
+        }
+      ]
+    },
+    {
+      "id": "nvidia/nemotron-speech-streaming-en-0.6b",
+      "engine": "fluidaudio-nemotron-streaming",
+      "variant": "560ms",
+      "sources": [
+        {
+          "repo": "FluidInference/nemotron-speech-streaming-en-0.6b-coreml",
+          "revision": "0651794847e50f9687bcaa096c3f8ec696ac6fc4",
+          "path": "nemotron_coreml_560ms",
+          "exclude": ["encoder/"]
+        },
+        {
+          "repo": "FluidInference/nemotron-speech-streaming-en-0.6b-coreml",
+          "revision": "0651794847e50f9687bcaa096c3f8ec696ac6fc4",
+          "path": "encoder-v2/560ms",
+          "into": "encoder"
+        }
+      ]
+    },
+    {
+      "id": "openai/whisper-base.en",
+      "engine": "whisperkit",
+      "sources": [
+        {
+          "repo": "argmaxinc/whisperkit-coreml",
+          "revision": "0f63a7800b00dd0226abd051b906c246e1907482",
+          "path": "openai_whisper-base.en"
+        },
+        {
+          "repo": "openai/whisper-base.en",
+          "revision": "911407f4214e0e1d82085af863093ec0b66f9cd6",
+          "include": ["tokenizer.json", "tokenizer_config.json"]
+        }
+      ]
+    }
+  ]
+}

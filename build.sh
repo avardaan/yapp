@@ -16,6 +16,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Models"
 cp .build/release/yapp "$APP/Contents/MacOS/yapp"
 cp Info.plist "$APP/Contents/Info.plist"
 cp Resources/yapp.icns "$APP/Contents/Resources/yapp.icns"
+cp Resources/models.json "$APP/Contents/Resources/models.json"
 mkdir -p "$APP/Contents/Resources/Licenses"
 cp LICENSE "$APP/Contents/Resources/Licenses/yapp-GPL-3.0.txt"
 for model in ${YAPP_BUNDLE_MODELS:-}; do ditto "Models/$model" "$APP/Contents/Resources/Models/$model"; done

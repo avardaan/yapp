@@ -4,8 +4,6 @@ import FluidAudio
 /// Live Dictation's streaming model: NVIDIA Nemotron Speech Streaming 0.6B (English, 560 ms
 /// chunks) through FluidAudio, downloaded by ModelStore the first time Live Dictation is turned on.
 final class LiveTranscriber {
-    static let modelName = "nemotron-speech-streaming-en-0.6b-560ms"
-    static let modelID = "nemotron-speech-streaming-en-560ms"
 
     private let manager: StreamingNemotronAsrManager
     private init(manager: StreamingNemotronAsrManager) { self.manager = manager }
