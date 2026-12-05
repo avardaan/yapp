@@ -34,7 +34,7 @@ choices or requirements change, not for routine implementation changes.
   summary; `Features.isOn(_:)` reads the `features` dictionary in yapp's preferences once at
   launch (`defaults write com.zeroslop.yapp features -dict-add liveCaptions -bool true`). No UI
   yet. Off means inert: no menu item, nothing runs or downloads. `liveCaptions`: Advanced →
-  Live Captions (Nemotron streaming, downloaded when turned on). `sonoscope`: Advanced → Show Sonoscope, a window with a live
+  Live Captions (Nemotron streaming, downloaded when turned on). `sonoscope`: Advanced → Sonoscope (Profiling), a window with a live
   waveform (tapped only during dictation, only while the window is open), the last transcript
   (memory only, cleared on close), and a model menu to choose the dictation model. Remove a feature once it ships.
 

@@ -38,7 +38,7 @@ struct YappMenu: View {
         }
         Menu("Advanced") {
             if Features.isOn(.sonoscope) {
-                Button("Show Sonoscope") {
+                Button("Sonoscope (Profiling)") {
                     openWindow(id: SonoscopeView.windowID)
                     NSApp.activate(ignoringOtherApps: true)
                 }

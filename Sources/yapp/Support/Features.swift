@@ -6,7 +6,7 @@ enum Feature: String, CaseIterable {
     /// Advanced → Live Captions: streams speech through Nemotron (downloaded when turned on) and
     /// previews words in the pill while the shortcut is held.
     case liveCaptions
-    /// Advanced → Show Sonoscope: a window with a live waveform of what yapp hears, the text it
+    /// Advanced → Sonoscope (Profiling): a window with a live waveform of what yapp hears, the text it
     /// transcribes, and a choice of speech model. The start of an audio lab.
     case sonoscope
 
