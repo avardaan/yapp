@@ -40,6 +40,8 @@ final class DictationSession: ObservableObject {
     @Published private(set) var shortcutOwnsRecording = false
     private var pendingShortcut: Task<Void, Never>?
     private var insertionTarget: TextInsertion.Target?
+    /// True when dictation started with Sonoscope in front: the result is shown there, not pasted.
+    private var intoSonoscope = false
     private var tutorialID: UUID?
 
     /// Counts presses made while a model is being prepared; the pill shakes on each.
@@ -400,7 +402,10 @@ final class DictationSession: ObservableObject {
     /// Remembers the field dictation will paste into (none for the tutorial's practice box).
     private func captureInsertionTarget() {
         insertionTarget = tutorialID == nil ? TextInsertion.captureTarget() : nil
-        trace("target.captured", fields: insertionTarget?.fields ?? ["target_app": tutorialID == nil ? "none" : "tutorial"])
+        intoSonoscope = tutorialID == nil && AudioScope.shared.isWatching
+            && NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+        trace("target.captured", fields: insertionTarget?.fields
+              ?? ["target_app": tutorialID != nil ? "tutorial" : intoSonoscope ? "sonoscope" : "none"])
     }
 
     /// The first recorder an app session sets up takes ~80 ms longer (Core Audio's one-time setup).
@@ -481,6 +486,12 @@ final class DictationSession: ObservableObject {
                 let delivered = FirstLaunchGuide.shared.receivePracticeText(transcript, for: tutorialID)
                 finish(delivered ? "tutorial_displayed" : "tutorial_closed")
                 transcript = ""
+                phase = .ready
+                status = "Ready · English · On-device"
+                return
+            }
+            if intoSonoscope {
+                finish("sonoscope_displayed")
                 phase = .ready
                 status = "Ready · English · On-device"
                 return
@@ -581,6 +592,7 @@ final class DictationSession: ObservableObject {
         if let audioURL { try? FileManager.default.removeItem(at: audioURL) }
         audioURL = nil
         insertionTarget = nil
+        intoSonoscope = false
         tutorialID = nil
     }
     private func fail(_ error: Error) {
