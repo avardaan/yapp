@@ -35,7 +35,8 @@ final class SessionSafetyTests: XCTestCase {
         let session = DictationSession()
         session.phase = .ready
         session.shortcutPressed()
-        try await Task.sleep(for: .milliseconds(300))
+        // The focus check can take its 250 ms query cap plus a retry; CI runners are slow.
+        for _ in 0..<40 where session.refusals == 0 { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertEqual(session.phase, .ready)
         XCTAssertFalse(session.shortcutOwnsRecording)
         XCTAssertEqual(session.notice, DictationSession.noFieldNotice)
