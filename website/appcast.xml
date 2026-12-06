@@ -3,6 +3,24 @@
     <channel>
         <title>Yapp</title>
         <item>
+            <title>0.1.8-beta.5</title>
+            <pubDate>Sun, 06 Dec 2026 13:23:57 +0530</pubDate>
+            <link>https://yapp.now/</link>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>13</sparkle:version>
+            <sparkle:shortVersionString>0.1.8-beta.5</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[yapp 0.1.8 Beta 5 only listens when there's somewhere to type.
+
+- Pressing the shortcut without a text field in focus no longer records anything. The pill shakes and says "Click into a text field first".
+- Text fields in Electron apps and web pages are found more reliably.
+
+Dictation stays on your Mac, no audio or text ever leaves it.
+]]></description>
+            <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.8-beta.5/yapp-0.1.8-beta.5-arm64.zip" length="13388447" type="application/octet-stream" sparkle:edSignature="4XvgR1rBri+TQJGxDrZwEmw7tNxwa/jsK7K/5cOeTVhTAOkq0KrAThy+inwo5cXIBdah/1R2+PZRpazyb3tFAQ=="/>
+        </item>
+        <item>
             <title>0.1.8-beta.4</title>
             <pubDate>Thu, 03 Dec 2026 04:53:52 -0800</pubDate>
             <link>https://yapp.now/</link>
@@ -37,25 +55,6 @@ Dictation stays on your Mac, no audio or text ever leaves it.
 Dictation stays on your Mac, no audio or text ever leaves it.
 ]]></description>
             <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.8-beta.3/yapp-0.1.8-beta.3-arm64.zip" length="13370745" type="application/octet-stream" sparkle:edSignature="CzDopw+UM4AXlj5RyeSvrvg+/oHbCE7hp7n214JIk/8wFdzeYjZ4lwgqJbdCIXq4pZjBb2zZGODwdplkj1cbDg=="/>
-        </item>
-        <item>
-            <title>0.1.8-beta.2</title>
-            <pubDate>Thu, 03 Dec 2026 02:58:39 -0800</pubDate>
-            <link>https://yapp.now/</link>
-            <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>10</sparkle:version>
-            <sparkle:shortVersionString>0.1.8-beta.2</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[yapp 0.1.8 Beta 2 switches to a more accurate speech model.
-
-- Dictation now uses Parakeet Ultra, a more accurate English model, at the same speed. On its next launch yapp prepares it once (about 630 MB download); the previous model is removed afterwards.
-- Pressing the shortcut while yapp is still preparing no longer looks like nothing happened: the "Preparing dictation…" pill gives a quick bounce instead.
-- The "Preparing dictation…" pill is tidier: smaller icon, even spacing, and a steady percentage.
-
-Dictation stays on your Mac: no audio or text ever leaves it.
-]]></description>
-            <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.8-beta.2/yapp-0.1.8-beta.2-arm64.zip" length="14159823" type="application/octet-stream" sparkle:edSignature="yK7QmqS27FVJRLw+Du5jfWzvDJH5H2IKjxoRvPHjKxBtixmU/YAZwkGBM/F1V4SXMJgXZnTSBy1qlOW9/liMDQ=="/>
         </item>
         <item>
             <title>0.1.7</title>
