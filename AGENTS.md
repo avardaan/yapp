@@ -12,9 +12,11 @@ choices or requirements change, not for routine implementation changes.
   continue into recording only if still held when ready. Early release cancels. While a
   "Preparing… N%" step is showing (download or model switch), the shortcut does nothing but
   bounce the pill.
-- Flow: hold shortcut → record audio → capture focused input → release → reject
-  near-silence → transcribe locally → filter non-speech labels → validate focus
-  → paste → delete temporary audio.
+- Flow: hold shortcut → capture focused text field (no field: record nothing, shake the pill,
+  "Click into a text field first"; one check for every app, tutorial box and Sonoscope excepted)
+  → record audio → release → reject near-silence → transcribe locally → filter non-speech labels
+  → validate focus → paste → delete temporary audio. Electron apps are asked for their AX tree
+  (AXManualAccessibility) on activation; never set AXEnhancedUserInterface (breaks window managers).
 - AppKit global/local event monitors detect shortcuts using Accessibility access.
   The old Input Monitoring backend is diagnostic-only; no automatic fallback.
 - A main-actor-owned dictation session coordinates state and cleanup. Keep
