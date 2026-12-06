@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "flags": Features.enabled
         ])
         ActivityIndicator.shared.start(session: DictationSession.shared)
+        TextInsertion.watchFrontmostApps()
         if CommandLine.arguments.contains("--about") { AboutPanel.show() }
         FirstLaunchGuide.shared.start()
         requestLaunchPermissions()

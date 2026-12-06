@@ -19,26 +19,124 @@ final class TextInsertion {
         _ = AXIsProcessTrustedWithOptions(options)
     }
 
-    static func captureTarget() -> Target? {
-        guard allowed, let app = NSWorkspace.shared.frontmostApplication,
-              app.bundleIdentifier != Bundle.main.bundleIdentifier else { return nil }
-        let application = AXUIElementCreateApplication(app.processIdentifier)
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(application, kAXFocusedUIElementAttribute as CFString, &value) == .success,
-              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        let element = unsafeBitCast(value, to: AXUIElement.self)
-        var subrole: CFTypeRef?
-        _ = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
-        guard subrole as? String != "AXSecureTextField" else { return nil }
-        var role: CFTypeRef?
-        _ = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
-        return Target(processID: app.processIdentifier, element: element, app: app.bundleIdentifier ?? "unknown",
-                      role: [role as? String, subrole as? String].compactMap { $0 }.joined(separator: "/"))
+    /// What has keyboard focus when the shortcut is pressed: a text field yapp can paste into,
+    /// or why there isn't one. Every app goes through the same check.
+    enum Focus {
+        case field(Target)
+        case none(reason: String, app: String, role: String)
+    }
+
+    /// Text roles that accept typing. Web pages, Electron apps, and native apps all report editable
+    /// text with one of these, or mark it with an editable ancestor (see `isEditable`).
+    private static let textRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
+    /// Upper bound for one Accessibility query, so an unresponsive app can't stall the shortcut.
+    private static let queryTimeout: Float = 0.25
+
+    static func focusedField() -> Focus {
+        guard allowed else { return .none(reason: "accessibility_missing", app: "none", role: "none") }
+        guard let app = NSWorkspace.shared.frontmostApplication else {
+            return .none(reason: "no_frontmost_app", app: "none", role: "none")
+        }
+        let bundle = app.bundleIdentifier ?? "unknown"
+        guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            return .none(reason: "yapp_frontmost", app: bundle, role: "none")
+        }
+        exposeAccessibility(of: app)
+        guard let element = focusedElement(of: app.processIdentifier) else {
+            return .none(reason: "no_focused_element", app: bundle, role: "none")
+        }
+        let role = string(element, kAXRoleAttribute)
+        let subrole = string(element, kAXSubroleAttribute)
+        let label = [role, subrole].compactMap { $0 }.joined(separator: "/")
+        guard subrole != "AXSecureTextField" else { return .none(reason: "secure_field", app: bundle, role: label) }
+        guard isEditable(element, role: role, subrole: subrole) else {
+            return .none(reason: "not_editable", app: bundle, role: label.isEmpty ? "unknown" : label)
+        }
+        return .field(Target(processID: app.processIdentifier, element: element, app: bundle, role: label))
+    }
+
+    /// The focused element of the app with this process ID. Asks the app first, then the system,
+    /// which some apps answer when they don't answer the app-level question.
+    private static func focusedElement(of processID: pid_t) -> AXUIElement? {
+        let application = AXUIElementCreateApplication(processID)
+        AXUIElementSetMessagingTimeout(application, queryTimeout)
+        if let element = element(application, kAXFocusedUIElementAttribute) { return element }
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, queryTimeout)
+        guard let element = element(system, kAXFocusedUIElementAttribute) else { return nil }
+        var owner: pid_t = 0
+        guard AXUIElementGetPid(element, &owner) == .success, owner == processID else { return nil }
+        return element
+    }
+
+    /// Native text views report a text role. Web pages (Safari, Chrome, Electron) mark editable
+    /// content with an editable ancestor. Custom text views that use another role still expose a
+    /// settable value together with a text selection.
+    private static func isEditable(_ element: AXUIElement, role: String?, subrole: String?) -> Bool {
+        if let role, textRoles.contains(role) { return true }
+        if let subrole, textRoles.contains(subrole) { return true }
+        var ancestor: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, "AXEditableAncestor" as CFString, &ancestor) == .success, ancestor != nil {
+            return true
+        }
+        var settable: DarwinBoolean = false
+        var range: CFTypeRef?
+        return AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) == .success && settable.boolValue
+            && AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &range) == .success
+    }
+
+    /// Electron apps (Slack, VS Code, Discord…) only build their accessibility tree when asked; until
+    /// then they report no focused field. Ask each app once, when it comes to the front, so its tree
+    /// is ready by the time the shortcut is pressed. Other apps ignore the request.
+    /// (AXEnhancedUserInterface would do the same for more apps but breaks window managers.)
+    private static var exposed: [pid_t: TimeInterval] = [:]
+    private static var activationObserver: NSObjectProtocol?
+
+    static func watchFrontmostApps() {
+        guard activationObserver == nil else { return }
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { if let app { exposeAccessibility(of: app) } }
+        }
+        if let app = NSWorkspace.shared.frontmostApplication { exposeAccessibility(of: app) }
+    }
+
+    private static func exposeAccessibility(of app: NSRunningApplication) {
+        let processID = app.processIdentifier
+        guard allowed, processID != ProcessInfo.processInfo.processIdentifier, exposed[processID] == nil else { return }
+        exposed[processID] = ProcessInfo.processInfo.systemUptime
+        if exposed.count > 200 { exposed = exposed.filter { NSRunningApplication(processIdentifier: $0.key) != nil } }
+        let application = AXUIElementCreateApplication(processID)
+        AXUIElementSetMessagingTimeout(application, queryTimeout)
+        _ = AXUIElementSetAttributeValue(application, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    }
+
+    /// True when the front app was only just asked to build its accessibility tree, so a missing
+    /// field may still be on its way.
+    static var frontmostAppJustExposed: Bool {
+        guard let processID = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              let when = exposed[processID] else { return false }
+        return ProcessInfo.processInfo.systemUptime - when < 1
     }
 
     static func stillFocused(_ target: Target) -> Bool {
-        guard let current = captureTarget() else { return false }
-        return current.processID == target.processID && CFEqual(current.element, target.element)
+        guard allowed, NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processID,
+              let current = focusedElement(of: target.processID) else { return false }
+        return CFEqual(current, target.element)
+    }
+
+    private static func element(_ owner: AXUIElement, _ attribute: String) -> AXUIElement? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(owner, attribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return unsafeBitCast(value, to: AXUIElement.self)
+    }
+
+    private static func string(_ element: AXUIElement, _ attribute: String) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        return value as? String
     }
 
     // Return nil after sending Paste, or an explanatory status if insertion is unsafe or unavailable.

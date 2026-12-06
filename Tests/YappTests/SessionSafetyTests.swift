@@ -27,4 +27,21 @@ final class SessionSafetyTests: XCTestCase {
         XCTAssertTrue(session.transcript.isEmpty)
         session.shutdown()
     }
+
+    /// Without a focused text field (here: the test runner has no Accessibility access, so no field
+    /// can be found), a press records nothing and the pill says what to do.
+    @MainActor
+    func testPressWithoutTextFieldIsRefused() async throws {
+        let session = DictationSession()
+        session.phase = .ready
+        session.shortcutPressed()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(session.phase, .ready)
+        XCTAssertFalse(session.shortcutOwnsRecording)
+        XCTAssertEqual(session.notice, DictationSession.noFieldNotice)
+        XCTAssertEqual(session.refusals, 1)
+        session.shortcutReleased()
+        XCTAssertEqual(session.phase, .ready)
+        session.shutdown()
+    }
 }

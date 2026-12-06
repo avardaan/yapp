@@ -44,8 +44,11 @@ final class DictationSession: ObservableObject {
     private var intoSonoscope = false
     private var tutorialID: UUID?
 
-    /// Counts presses made while a model is being prepared; the pill shakes on each.
+    /// Counts presses made while a model is being prepared; the pill hops on each.
     @Published private(set) var nudges = 0
+    /// Counts presses refused because no text field has focus; the pill shakes "no" on each.
+    @Published private(set) var refusals = 0
+    static let noFieldNotice = "Click into a text field first"
 
     func shortcutPressed() {
         // While "Preparing… N%" is showing, dictation isn't available yet: don't start or queue
@@ -65,14 +68,34 @@ final class DictationSession: ObservableObject {
         trace("dictation.started")
         shortcutOwnsRecording = true
         tutorialID = FirstLaunchGuide.shared.practiceID
-        // The focused field is looked up once the microphone is running (see beginRecording), so
-        // the Accessibility query doesn't delay the start of the recording.
+        // Out of the keyboard callback: find the field first, and only then record. A release
+        // meanwhile cancels this task.
+        pendingShortcut = Task { [weak self] in await self?.startIfFieldFocused() }
+    }
+
+    /// Dictation only starts with a text field to paste into, the same check in every app.
+    /// Without one the pill shakes and says what to do, and nothing is recorded.
+    private func startIfFieldFocused() async {
+        let blocked = await captureInsertionTarget()
+        guard !Task.isCancelled, shortcutOwnsRecording else { return }
+        if let blocked {
+            shortcutOwnsRecording = false
+            finish("no_text_field", fields: ["reason": blocked])
+            show(notice: Self.noFieldNotice)
+            // Shake once the message pill is on screen (at once if it already is).
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(80))
+                self?.refusals += 1
+            }
+            return
+        }
         if phase == .loading {
             waitingForModel = true
             trace("dictation.waiting_for_model")
             return
         }
-        scheduleShortcutStart()
+        guard phase == .ready else { return }
+        start()
     }
 
     private func scheduleShortcutStart() {
@@ -352,7 +375,6 @@ final class DictationSession: ObservableObject {
             recorder = capture
             captureStarted = ProcessInfo.processInfo.systemUptime
             trace("capture.started")
-            captureInsertionTarget()
             AudioScope.shared.dictationStarted()
             meterTimer?.invalidate()
             meterTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
@@ -393,19 +415,41 @@ final class DictationSession: ObservableObject {
                 cleanup(); phase = .ready; status = error.localizedDescription
             }
         }
-        captureInsertionTarget()
         clearNotice()
         phase = .recording
         status = "Recording · Release shortcut to finish"
     }
 
-    /// Remembers the field dictation will paste into (none for the tutorial's practice box).
-    private func captureInsertionTarget() {
-        insertionTarget = tutorialID == nil ? TextInsertion.captureTarget() : nil
-        intoSonoscope = tutorialID == nil && AudioScope.shared.isWatching
-            && NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
-        trace("target.captured", fields: insertionTarget?.fields
-              ?? ["target_app": tutorialID != nil ? "tutorial" : intoSonoscope ? "sonoscope" : "none"])
+    /// Remembers the field dictation will paste into, or returns why there is none. The tutorial's
+    /// practice box and Sonoscope show the text themselves, so they need no field.
+    private func captureInsertionTarget() async -> String? {
+        insertionTarget = nil
+        intoSonoscope = false
+        if tutorialID != nil {
+            trace("target.captured", fields: ["target_app": "tutorial"])
+            return nil
+        }
+        var focus = TextInsertion.focusedField()
+        if case .none = focus, TextInsertion.frontmostAppJustExposed {
+            // An app asked a moment ago to build its accessibility tree may not report its field yet.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return nil }
+            focus = TextInsertion.focusedField()
+        }
+        switch focus {
+        case .field(let target):
+            insertionTarget = target
+            trace("target.captured", fields: target.fields)
+            return nil
+        case .none(let reason, let app, let role):
+            if reason == "yapp_frontmost", AudioScope.shared.isWatching {
+                intoSonoscope = true
+                trace("target.captured", fields: ["target_app": "sonoscope"])
+                return nil
+            }
+            trace("target.missing", fields: ["reason": reason, "target_app": app, "target_role": role])
+            return reason
+        }
     }
 
     /// The first recorder an app session sets up takes ~80 ms longer (Core Audio's one-time setup).
@@ -572,11 +616,12 @@ final class DictationSession: ObservableObject {
         Diagnostics.shared.record(event, category: "Dictation", dictation: activeDictation, fields: fields)
     }
 
-    private func finish(_ outcome: String, severity: Diagnostics.Severity = .normal, error: Error? = nil) {
+    private func finish(_ outcome: String, severity: Diagnostics.Severity = .normal, error: Error? = nil,
+                        fields extra: [String: String] = [:]) {
         guard let id = activeDictation else { return }
-        var fields = ["outcome": outcome,
-                      "duration_ms": String(Diagnostics.milliseconds(since: dictationStarted)),
-                      "capture_ms": String(captureMS)]
+        var fields = extra.merging(["outcome": outcome]) { $1 }
+        fields["duration_ms"] = String(Diagnostics.milliseconds(since: dictationStarted))
+        fields["capture_ms"] = String(captureMS)
         if let processingStarted { fields["processing_ms"] = String(Diagnostics.milliseconds(since: processingStarted)) }
         if let error { fields["error_code"] = String((error as NSError).code) }
         Diagnostics.shared.record("dictation.completed", category: "Dictation", dictation: id, severity: severity, fields: fields)

@@ -54,6 +54,8 @@ struct ActivityIndicatorView: View {
                 .frame(width: ActivityIndicator.messageWidth(message), height: 32)
                 .modifier(Shake(progress: CGFloat(reduceMotion ? 0 : session.nudges)))
                 .animation(reduceMotion ? nil : .linear(duration: 0.55), value: session.nudges)
+                .modifier(HeadShake(progress: CGFloat(reduceMotion ? 0 : session.refusals)))
+                .animation(reduceMotion ? nil : .linear(duration: 0.45), value: session.refusals)
                 .background(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255).opacity(0.99), in: Capsule())
                 .overlay(Capsule().strokeBorder(.white.opacity(0.03), lineWidth: 0.5))
                 .accessibilityElement(children: .ignore)
@@ -118,5 +120,19 @@ struct Shake: GeometryEffect {
             .scaledBy(x: pop, y: pop)
             .translatedBy(x: -size.width / 2, y: -size.height / 2 + hop)
         return ProjectionTransform(transform)
+    }
+}
+
+/// "No": a quick side-to-side shake that settles, like a refused password, played when the shortcut
+/// is pressed with no text field focused. Each refusal adds 1 to `progress`.
+struct HeadShake: GeometryEffect {
+    var progress: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let t = progress - progress.rounded(.down)
+        return ProjectionTransform(CGAffineTransform(translationX: 6 * sin(t * .pi * 6) * (1 - t), y: 0))
     }
 }
