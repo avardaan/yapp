@@ -3,6 +3,27 @@
     <channel>
         <title>Yapp</title>
         <item>
+            <title>0.1.8</title>
+            <pubDate>Sun, 06 Dec 2026 13:41:32 +0530</pubDate>
+            <link>https://yapp.now/</link>
+            <sparkle:version>14</sparkle:version>
+            <sparkle:shortVersionString>0.1.8</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[yapp 0.1.8 is a much smaller app with a more accurate speech model.
+
+- The speech model is no longer inside the app, so the download is about 15 MB instead of 140 MB. On first launch, or on the first launch after updating, yapp prepares dictation once: the pill shows "Preparing Dictation…" with a percentage while it downloads and checks the model (about 630 MB). After that, dictation works fully offline.
+- Dictation now uses Parakeet Ultra, a more accurate English model, at the same speed.
+- Before downloading the model, yapp checks for enough free storage and memory.
+- The microphone starts sooner after you press the shortcut, so your first word is less likely to be cut off.
+- Pressing the shortcut without a text field in focus no longer records anything. The pill shakes and says "Click into a text field first". Text fields in Electron apps and web pages are found more reliably.
+- Pressing the shortcut while yapp is still preparing gives the pill a quick bounce instead of doing nothing.
+
+Dictation stays on your Mac, no audio or text ever leaves it. Updates remain manual through Check for Updates….
+]]></description>
+            <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.8/yapp-0.1.8-arm64.zip" length="13388454" type="application/octet-stream" sparkle:edSignature="Ovm6voI3HoIEwu1e18irMB76ESDVcHj/Cvrzh2aCmtGK/hQNOAB8GqPEPrLmJ9jygnpiox2bQOE51OFpaiAOAw=="/>
+        </item>
+        <item>
             <title>0.1.8-beta.5</title>
             <pubDate>Sun, 06 Dec 2026 13:23:57 +0530</pubDate>
             <link>https://yapp.now/</link>
@@ -19,42 +40,6 @@
 Dictation stays on your Mac, no audio or text ever leaves it.
 ]]></description>
             <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.8-beta.5/yapp-0.1.8-beta.5-arm64.zip" length="13388447" type="application/octet-stream" sparkle:edSignature="4XvgR1rBri+TQJGxDrZwEmw7tNxwa/jsK7K/5cOeTVhTAOkq0KrAThy+inwo5cXIBdah/1R2+PZRpazyb3tFAQ=="/>
-        </item>
-        <item>
-            <title>0.1.8-beta.4</title>
-            <pubDate>Thu, 03 Dec 2026 04:53:52 -0800</pubDate>
-            <link>https://yapp.now/</link>
-            <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>12</sparkle:version>
-            <sparkle:shortVersionString>0.1.8-beta.4</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[yapp 0.1.8 Beta 4 catches the start of what you say.
-
-- The microphone now starts sooner after you press the shortcut, so your first word is less likely to be cut off, especially on the first dictation after launch.
-
-Dictation stays on your Mac, no audio or text ever leaves it.
-]]></description>
-            <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.8-beta.4/yapp-0.1.8-beta.4-arm64.zip" length="13372507" type="application/octet-stream" sparkle:edSignature="l+MWZ43Sn94l9QnnzYjl/2cN6Qogfc6SMQAklVLQpz8/2rs5cBKNFqk5ytUF/QGv9caRXprcAQWBxWSMbaXyBQ=="/>
-        </item>
-        <item>
-            <title>0.1.8-beta.3</title>
-            <pubDate>Thu, 03 Dec 2026 04:36:40 -0800</pubDate>
-            <link>https://yapp.now/</link>
-            <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>11</sparkle:version>
-            <sparkle:shortVersionString>0.1.8-beta.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[yapp 0.1.8 Beta 3 is a cleanup release.
-
-- yapp is smaller: the old Whisper speech engine, no longer used since Beta 2, is gone from the app.
-- Before downloading a speech model, yapp now checks for enough free storage and memory, so it never starts a download it can't finish.
-- "Preparing Dictation…" is now capitalized.
-
-Dictation stays on your Mac, no audio or text ever leaves it.
-]]></description>
-            <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.8-beta.3/yapp-0.1.8-beta.3-arm64.zip" length="13370745" type="application/octet-stream" sparkle:edSignature="CzDopw+UM4AXlj5RyeSvrvg+/oHbCE7hp7n214JIk/8wFdzeYjZ4lwgqJbdCIXq4pZjBb2zZGODwdplkj1cbDg=="/>
         </item>
         <item>
             <title>0.1.7</title>
@@ -92,27 +77,6 @@ Dictation remains fully offline with the bundled English model. Updates remain m
 Dictation remains fully offline with the bundled English model. Updates remain manual through Check for Updates….
 ]]></description>
             <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.6/yapp-0.1.6-arm64.zip" length="136139871" type="application/octet-stream" sparkle:edSignature="KV2PJ3/DKRJLU55LJq3BBVaBxlIyRycNfXY/oyY3rWDz60M4iTp0cPx30BKIAP/dh5BkQLRdvd5XnxUfsIs8Cw=="/>
-        </item>
-        <item>
-            <title>0.1.5</title>
-            <pubDate>Sun, 08 Nov 2026 23:13:54 -0800</pubDate>
-            <link>https://yapp.now/</link>
-            <sparkle:version>6</sparkle:version>
-            <sparkle:shortVersionString>0.1.5</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[yapp 0.1.5 adds a first-launch tutorial, a live diagnostics log, and a lowercase name.
-
-- New interactive tutorial on first launch (and for anyone updating who hasn't seen it): practice dictation in a centered box, with the real listening pill and callouts. Replay anytime from Advanced → Show Tutorial.
-- Holding the shortcut while the model loads shows a preparation pill and starts recording when ready; releasing early cancels.
-- Non-speech labels such as "(audience chattering)", "[Music]", or "*laughs*" are no longer inserted.
-- Advanced → Diagnostics → Show Log opens a live table of this launch's diagnostic events, with Copy Last 5 Dictations for sharing. No audio, transcripts, or clipboard contents are included.
-- The app is now named yapp. Updating keeps your settings and permissions.
-- Simpler menus: Permissions shows Microphone and Accessibility with direct Settings links; refreshed About and menu-bar icon.
-
-Dictation remains fully offline with the bundled English model. Updates remain manual through Check for Updates….
-]]></description>
-            <enclosure url="https://github.com/avardaan/yapp/releases/download/v0.1.5/yapp-0.1.5-arm64.zip" length="136154442" type="application/octet-stream" sparkle:edSignature="l0F5gyrftCrnqvwf3Xh1DgAe8RoZhJIU5Q8F3m8LWIzI4PAVJUWMFlSr4TC9C4UySbjJOLGchuE8L53Rp5eKBQ=="/>
         </item>
     </channel>
 </rss>
